@@ -427,6 +427,105 @@ export async function primeReminders(): Promise<void> {
   }
 }
 
+const APP_VERSION_KEY = 'notif.last-version.v1';
+
+export type MaintainResult = {
+  /** 版本变化(新安装/更新/清数据)时按"重排修复"处理 */
+  upgraded: boolean;
+  version: string;
+  permission: 'granted' | 'denied' | 'unavailable';
+  channel: ReminderChannelStatus;
+};
+
+/**
+ * 启动维护: 每次启动校验通知渠道并补排提醒;
+ * 版本号变化(安装/更新后)强制重建渠道 + 重排全部提醒, 并重置"电池优化已询问"标记,
+ * 避免同设备反复清数据/重装导致渠道缺失、提醒不弹。
+ */
+export async function maintainNotifications(): Promise<MaintainResult> {
+  const version = Constants.expoConfig?.version ?? '0';
+  const Notifications = loadNotifications();
+  if (!Notifications) return { upgraded: false, version, permission: 'unavailable', channel: 'unavailable' };
+
+  let last: string | null = null;
+  try {
+    last = await AsyncStorage.getItem(APP_VERSION_KEY);
+  } catch {
+    // 读不到按首次安装处理
+  }
+  const upgraded = last !== version;
+  // 重装/更新后渠道与电池优化白名单都可能被系统清空: 重建渠道, 并允许再次引导自启动
+  if (upgraded) await AsyncStorage.removeItem(BATTERY_ASKED_KEY).catch(() => {});
+
+  const channel = await ensureReminderChannel(upgraded);
+  if (upgraded) await AsyncStorage.setItem(APP_VERSION_KEY, version).catch(() => {});
+
+  let permission: MaintainResult['permission'] = 'denied';
+  try {
+    permission = (await Notifications.getPermissionsAsync()).granted ? 'granted' : 'denied';
+  } catch {
+    permission = 'denied';
+  }
+  if (permission === 'granted') await primeReminders();
+  // 权限被拒时每个版本提醒一次去系统设置打开, 否则永远收不到提醒
+  if (permission === 'denied') {
+    try {
+      const askedKey = `notif.denied-prompt.${version}`;
+      if (!(await AsyncStorage.getItem(askedKey))) {
+        await AsyncStorage.setItem(askedKey, '1').catch(() => {});
+        setTimeout(() => {
+          Alert.alert(
+            '通知权限未开启',
+            '上下课提醒需要通知权限, 否则不会弹任何提醒。\n请到系统设置 → 通知, 允许本应用发送通知与横幅。',
+            [
+              { text: '稍后', style: 'cancel' },
+              { text: '去设置', onPress: () => void openNotificationSettings() },
+            ],
+          );
+        }, 1500);
+      }
+    } catch {
+      // 提醒失败不影响启动
+    }
+  }
+  return { upgraded, version, permission, channel };
+}
+
+/** 通知状态快照(自检日志用): 权限 / 渠道体检 / 已排提醒数 */
+export type NotifySnapshot = {
+  supported: boolean;
+  permission: 'granted' | 'denied' | 'unavailable';
+  channels: ChannelHealth[];
+  scheduled: number;
+  examScheduled: number;
+  dailyScheduled: number;
+};
+
+export async function collectNotifySnapshot(): Promise<NotifySnapshot> {
+  const Notifications = loadNotifications();
+  if (!Notifications) {
+    return { supported: false, permission: 'unavailable', channels: [], scheduled: 0, examScheduled: 0, dailyScheduled: 0 };
+  }
+  let permission: NotifySnapshot['permission'] = 'denied';
+  try {
+    permission = (await Notifications.getPermissionsAsync()).granted ? 'granted' : 'denied';
+  } catch {
+    permission = 'denied';
+  }
+  let scheduled = 0;
+  let examScheduled = 0;
+  let dailyScheduled = 0;
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    scheduled = all.length;
+    examScheduled = all.filter((n) => n.identifier.startsWith(EXAM_PREFIX)).length;
+    dailyScheduled = all.filter((n) => n.identifier.startsWith(DAILY_PREFIX)).length;
+  } catch {
+    // 读取失败按 0 处理
+  }
+  return { supported: true, permission, channels: await checkNotificationChannels(), scheduled, examScheduled, dailyScheduled };
+}
+
 /** 开发者选项: 发一条测试通知(seconds 秒后), 返回结果供界面提示 */
 export async function scheduleTestNotification(
   seconds = 1,

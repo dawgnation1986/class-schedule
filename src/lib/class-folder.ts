@@ -1,6 +1,6 @@
 /**
  * 公共存储目录管理: 手机 /storage/emulated/0/Class
- * 四个子目录: 背景图 / 主题预设 / 备份 / 缓存
+ * 五个子目录: 背景图 / 主题预设 / 备份 / 缓存 / 日志
  *
  * 两种访问通道(自动选择):
  *  1) direct: 直连路径 file:///storage/emulated/0/Class(需系统"所有文件访问"权限)
@@ -23,8 +23,9 @@ export const DIR_BG = 'class://背景图/';
 export const DIR_PRESET = 'class://主题预设/';
 export const DIR_BACKUP = 'class://备份/';
 export const DIR_CACHE = 'class://缓存/';
+export const DIR_LOG = 'class://日志/';
 
-const SUBS = ['背景图', '主题预设', '备份', '缓存'] as const;
+const SUBS = ['背景图', '主题预设', '备份', '缓存', '日志'] as const;
 
 type Mode = 'direct' | 'saf' | null;
 let mode: Mode = null;

@@ -5,9 +5,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { GlassSurface } from '@/components/glass-surface';
-import { Colors, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { GlassCard } from '@/components/glass-surface';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { PageBackdrop, usePageBackground } from '@/lib/background';
 import { useScheduleSource } from '@/hooks/use-schedule-source';
 import { setScheduleSource } from '@/lib/schedule-source';
@@ -34,8 +34,7 @@ function shortTime(ts: number): string {
 }
 
 export default function TimetableSourceScreen() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
   const pageBg = usePageBackground(colors);
   const router = useRouter();
   const source = useScheduleSource();
@@ -118,8 +117,7 @@ export default function TimetableSourceScreen() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* 数据源开关: 内置(教务系统) / 外置(导入) */}
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-          <GlassSurface radius={14} />
+        <GlassCard style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View
               style={{
@@ -174,11 +172,10 @@ export default function TimetableSourceScreen() {
               </Pressable>
             )}
           </View>
-        </View>
+        </GlassCard>
 
         {/* 课表预览: 当前数据源的整周课表 */}
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement, paddingHorizontal: 10 }]}>
-          <GlassSurface radius={14} />
+        <GlassCard style={[styles.card, { paddingHorizontal: 10 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 6 }}>
             <Text style={{ flex: 1, color: colors.text, fontSize: 14, fontWeight: '800' }}>
               课表预览{courseCount ? ` · ${courseCount} 门课` : ''}
@@ -238,34 +235,25 @@ export default function TimetableSourceScreen() {
               </View>
             )
           )}
-        </View>
+        </GlassCard>
 
         {/* 快捷操作 */}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Pressable
-            onPress={() => router.push('/timetable-ocr' as never)}
-            style={[styles.action, { backgroundColor: colors.backgroundElement }]}>
-            <GlassSurface radius={12} />
+          <GlassCard radius={12} style={styles.action} onPress={() => router.push('/timetable-ocr' as never)}>
             <Ionicons name="cloud-upload-outline" size={19} color={colors.primary} />
             <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>导入外部课表</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/timetable-export' as never)}
-            style={[styles.action, { backgroundColor: colors.backgroundElement }]}>
-            <GlassSurface radius={12} />
+          </GlassCard>
+          <GlassCard radius={12} style={styles.action} onPress={() => router.push('/timetable-export' as never)}>
             <Ionicons name="download-outline" size={19} color={colors.primary} />
             <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>导出课表</Text>
-          </Pressable>
+          </GlassCard>
         </View>
 
         {imported && (
-          <Pressable
-            onPress={clearImported}
-            style={[styles.clearRow, { backgroundColor: colors.backgroundElement }]}>
-            <GlassSurface radius={12} />
+          <GlassCard radius={12} style={styles.clearRow} onPress={clearImported}>
             <Ionicons name="trash-outline" size={17} color="#ef4444" />
             <Text style={{ color: '#ef4444', fontSize: 13, fontWeight: '600' }}>清除外部课表</Text>
-          </Pressable>
+          </GlassCard>
         )}
 
         <Text style={{ color: colors.textSecondary, fontSize: 11, lineHeight: 17, textAlign: 'center' }}>

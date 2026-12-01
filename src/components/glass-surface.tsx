@@ -9,6 +9,7 @@ import { createContext, useContext } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 
+import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
 import { useNightGlassDisabled } from '@/hooks/use-night-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
@@ -158,6 +159,57 @@ export function GlassSurface({
       )}
     </View>
   );
+}
+
+/**
+ * 液态玻璃卡片: 与「我的」页同款材质(原生模糊 + 白色薄染 + 顶部高光)。
+ * 同时承担卡片底色: 玻璃模式半透明透出壁纸, 其他模式用主题卡片色。
+ * 替代「View 不透明底色 + GlassSurface」的写法, 避免白底盖住模糊层。
+ */
+export function GlassCard({
+  radius = 14,
+  style,
+  onPress,
+  disabled,
+  children,
+}: {
+  radius?: number;
+  style?: StyleProp<ViewStyle>;
+  onPress?: () => void;
+  disabled?: boolean;
+  children?: ReactNode;
+}) {
+  const colors = useTheme();
+  const mode = useUiMode();
+  const blurOff = useNightGlassDisabled();
+  const on = mode === 'glass' && !blurOff;
+  const merged = [
+    style,
+    { borderRadius: radius, overflow: 'hidden' as const },
+    on
+      ? { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: GLASS_LINE }
+      : { backgroundColor: colors.backgroundElement },
+  ];
+  const inner = (
+    <>
+      {on && (
+        <>
+          <BlurView intensity={55} tint="light" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
+          <View pointerEvents="none" style={styles.sheen} />
+        </>
+      )}
+      {children}
+    </>
+  );
+  if (onPress) {
+    return (
+      <Pressable onPress={onPress} disabled={disabled} style={merged}>
+        {inner}
+      </Pressable>
+    );
+  }
+  return <View style={merged}>{inner}</View>;
 }
 
 const styles = StyleSheet.create({

@@ -814,10 +814,18 @@ export default function ProfileScreen() {
             </Pressable>
             </TourTarget>
 
-            {/* 极简模式: 开关本身始终可见(不随开启而隐藏) */}
+            {/* 极简模式: 开关本身始终可见(不随开启而隐藏); 开启后课表回到 Default 界面并跳回主界面 */}
             <CardWrap style={cardStyle([styles.section, styles.subCard])}>
               <Pressable
-                onPress={() => setMinimalMode(!minimal)}
+                onPress={() => {
+                  const next = !minimal;
+                  setMinimalMode(next);
+                  if (next) {
+                    // 极简: 课表用 Default(classic) 界面, 个人化外观设置一并移除
+                    void saveTimetableUI('classic');
+                    router.replace('/home' as never);
+                  }
+                }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View
                   style={{

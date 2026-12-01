@@ -27,7 +27,8 @@ import { primeGlassSkin } from '@/lib/glass-skin';
 import { primeTabBarLook } from '@/lib/tab-bar-style';
 import { requestClassAccess, resetAccessAndEnsureDirs } from '@/lib/class-folder';
 import { writeCacheSnapshot } from '@/lib/cache-snapshot';
-import { checkGradeUpdates, initNotifications, primeReminders, refreshTimetableAndRemind } from '@/lib/notifications';
+import { checkGradeUpdates, initNotifications, maintainNotifications, refreshTimetableAndRemind } from '@/lib/notifications';
+import { runNotifySelfCheck } from '@/lib/notify-log';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -63,10 +64,13 @@ export default function RootLayout() {
     void primeGlassSkin();
     void primeTabBarLook();
     void primeBackground();
-    void initNotifications().then(() => {
-      void primeReminders();
-      void checkGradeUpdates();
-    });
+    void initNotifications()
+      .then(() => maintainNotifications())
+      .then((r) => {
+        void checkGradeUpdates();
+        // 通知自检: 每天最多一次, 结果写入 /Class/日志/通知自检-*.log, 不弹通知时有据可查
+        void runNotifySelfCheck(r.upgraded ? '安装/更新后维护' : '启动自检');
+      });
     // /Class 公共目录: 建齐子目录并写课表缓存快照; 未授权时仅首次自动跳系统授权页
     void resetAccessAndEnsureDirs().then((ok) => {
       void writeCacheSnapshot();

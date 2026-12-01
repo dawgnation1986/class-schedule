@@ -8,10 +8,10 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 
-import { GlassSurface } from '@/components/glass-surface';
+import { GlassCard } from '@/components/glass-surface';
 import { SuperGlassPill } from '@/components/super-glass';
-import { Colors, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { PageBackdrop, usePageBackground } from '@/lib/background';
 import { loadSettings, loadTimetableCache, weekKeyOf } from '@/lib/settings';
 import { beijingNow, type Timetable } from '@/lib/timetable';
@@ -34,8 +34,7 @@ const FORMATS: { key: ExportFormat | 'image'; label: string; icon: string; desc:
 ];
 
 export default function TimetableExportScreen() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
   const pageBg = usePageBackground(colors);
   const router = useRouter();
 
@@ -146,8 +145,7 @@ export default function TimetableExportScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-          <GlassSurface radius={14} />
+        <GlassCard style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>
@@ -159,11 +157,10 @@ export default function TimetableExportScreen() {
             </View>
             <Ionicons name="share-outline" size={20} color={colors.primary} />
           </View>
-        </View>
+        </GlassCard>
 
         {tt && (
-          <View style={[styles.card, { backgroundColor: colors.backgroundElement, paddingHorizontal: 8 }]}>
-            <GlassSurface radius={14} />
+          <GlassCard style={[styles.card, { paddingHorizontal: 8 }]}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={{ paddingVertical: 6 }}>
                 <View style={{ flexDirection: 'row' }}>
@@ -196,24 +193,17 @@ export default function TimetableExportScreen() {
                 ))}
               </View>
             </ScrollView>
-          </View>
+          </GlassCard>
         )}
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {FORMATS.map((f) => (
-            <Pressable
+            <GlassCard
               key={f.key}
+              radius={12}
               onPress={() => onPress(f.key)}
               disabled={!!busy || !tt}
-              style={[
-                styles.fmtCard,
-                {
-                  backgroundColor: colors.backgroundElement,
-                  opacity: !tt ? 0.5 : 1,
-                  borderColor: 'rgba(128,128,128,0.22)',
-                },
-              ]}>
-              <GlassSurface radius={12} />
+              style={[styles.fmtCard, { opacity: !tt ? 0.5 : 1 }]}>
               {busy === f.key ? (
                 <ActivityIndicator size="small" color={colors.primary} />
               ) : (
@@ -221,14 +211,14 @@ export default function TimetableExportScreen() {
               )}
               <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{f.label}</Text>
               <Text style={{ color: colors.textSecondary, fontSize: 10.5, textAlign: 'center' }}>{f.desc}</Text>
-            </Pressable>
+            </GlassCard>
           ))}
         </View>
 
-        <Pressable
-          onPress={() => router.push('/timetable-ocr' as never)}
-          style={[styles.linkRow, { backgroundColor: colors.backgroundElement }]}>
-          <GlassSurface radius={12} />
+        <GlassCard
+          radius={12}
+          style={styles.linkRow}
+          onPress={() => router.push('/timetable-ocr' as never)}>
           <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>导入外部课表</Text>
@@ -237,11 +227,10 @@ export default function TimetableExportScreen() {
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-        </Pressable>
+        </GlassCard>
 
         {/* 格式提示词: 选格式生成给 AI 的提示词, 支持空白模板或带入当前课表 */}
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-          <GlassSurface radius={14} />
+        <GlassCard style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Ionicons name="sparkles-outline" size={18} color={colors.primary} />
             <View style={{ flex: 1 }}>
@@ -326,12 +315,7 @@ export default function TimetableExportScreen() {
               </View>
             </>
           )}
-        </View>
-
-        <Text style={{ color: colors.textSecondary, fontSize: 11, lineHeight: 17, textAlign: 'center' }}>
-          Excel / PPT 由 App 直接生成，不联网；图片为整周课表长图。{'\n'}
-          所有文件都会先存到缓存目录，再交给系统分享面板。
-        </Text>
+        </GlassCard>
       </ScrollView>
 
       {/* 离屏整周课表: 仅用于生成 PNG 长图 */}

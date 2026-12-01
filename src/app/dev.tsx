@@ -15,6 +15,7 @@ import { PORTAL_SITE, clearSession, loadLoginPage, type LoginState } from '@/lib
 import { loadSettings } from '@/lib/settings';
 import { setTempOverride } from '@/lib/tempOverride';
 import { END_CHANNEL_ID, ensureReminderChannel, requestIgnoreBatteryOptimizations, scheduleTestNotification, START_CHANNEL_ID } from '@/lib/notifications';
+import { runNotifySelfCheck } from '@/lib/notify-log';
 
 type LogLine = { ok: boolean | null; text: string };
 
@@ -473,6 +474,21 @@ export default function DevScreen() {
             />
             <Btn label="发一条测试通知(1秒后)" onPress={() => void sendTestNotification(true)} colors={colors} glass={glass} glassLine={glassLine} />
             <Btn label="5 秒后发一条测试通知" onPress={() => void sendTestNotification(false)} colors={colors} glass={glass} glassLine={glassLine} />
+            <Btn
+              label="通知自检并写日志(/Class/日志)"
+              onPress={() =>
+                void runNotifySelfCheck('开发者手动自检', true).then((r) =>
+                  Alert.alert(
+                    r.ok ? '已写入日志' : '日志写入失败',
+                    `${r.ok ? r.path : r.error ?? '未知原因'}\n\n${r.text}`,
+                  ),
+                )
+              }
+              colors={colors}
+              tone="primary"
+              glass={glass}
+              glassLine={glassLine}
+            />
             <Btn label="打开系统通知设置(重点检查!)" onPress={() => Linking.openSettings()} colors={colors} tone="primary" glass={glass} glassLine={glassLine} />
             <Btn
               label="关闭电池优化(秒开自启动替代)"

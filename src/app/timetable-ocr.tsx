@@ -17,10 +17,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 
-import { GlassSurface } from '@/components/glass-surface';
+import { GlassCard } from '@/components/glass-surface';
 import { SuperGlassPill } from '@/components/super-glass';
-import { Colors, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { PageBackdrop, usePageBackground } from '@/lib/background';
 import { recognizeImageLayout } from '@/lib/captcha-ocr';
 import { beijingNow } from '@/lib/timetable';
@@ -42,8 +42,7 @@ const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 const RULES = buildFormatRules();
 
 export default function TimetableImportScreen() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
   const pageBg = usePageBackground(colors);
   const router = useRouter();
 
@@ -269,8 +268,7 @@ export default function TimetableImportScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-          <GlassSurface radius={14} />
+        <GlassCard style={styles.card}>
           <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>选择导入方式</Text>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
             导入后会切换为「外置课表」；课表页点「刷新」可切回教务系统课表。
@@ -279,11 +277,10 @@ export default function TimetableImportScreen() {
             {tab('image', '图片识别', 'scan-outline')}
             {tab('data', '数据文件 / 粘贴', 'document-attach-outline')}
           </View>
-        </View>
+        </GlassCard>
 
         {mode === 'image' ? (
-          <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-            <GlassSurface radius={14} />
+          <GlassCard style={styles.card}>
             {imageUri ? (
               <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="contain" />
             ) : (
@@ -318,10 +315,9 @@ export default function TimetableImportScreen() {
             <Text style={[styles.hint, { color: colors.textSecondary, marginTop: 8 }]}>
               识别在云端完成，图片会上传到 OCR 服务；主站登录页的 OCR 设置里填了百度 AK/SK 会更准。
             </Text>
-          </View>
+          </GlassCard>
         ) : (
-          <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-            <GlassSurface radius={14} />
+          <GlassCard style={styles.card}>
             <Pressable
               onPress={() => void pickDataFile()}
               style={[styles.pickBox, { borderColor: 'rgba(128,128,128,0.35)', height: 118 }]}>
@@ -369,7 +365,7 @@ export default function TimetableImportScreen() {
                 <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>解析数据</Text>
               </Pressable>
             </View>
-          </View>
+          </GlassCard>
         )}
 
         {!!error && (
@@ -382,8 +378,7 @@ export default function TimetableImportScreen() {
           <Text style={[styles.via, { color: colors.textSecondary }]}>已从 {via} 读取，请核对下面的结果</Text>
         )}
 
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-          <GlassSurface radius={14} />
+        <GlassCard style={styles.card}>
           <Pressable onPress={() => setRulesOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="help-circle-outline" size={17} color={colors.primary} />
             <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', flex: 1 }}>数据格式规则</Text>
@@ -407,7 +402,7 @@ export default function TimetableImportScreen() {
               ))}
             </View>
           )}
-        </View>
+        </GlassCard>
 
         {courses.length > 0 && (
           <>
@@ -419,7 +414,7 @@ export default function TimetableImportScreen() {
             </View>
 
             {courses.map((c) => (
-              <View key={c.id} style={[styles.courseCard, { backgroundColor: colors.backgroundElement }]}>
+              <GlassCard key={c.id} style={styles.courseCard}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <TextInput
                     value={c.name}
@@ -488,7 +483,7 @@ export default function TimetableImportScreen() {
                     {!c.period ? '节次' : ''}
                   </Text>
                 )}
-              </View>
+              </GlassCard>
             ))}
 
             <Pressable onPress={addBlank} style={[styles.addBtn, { borderColor: 'rgba(128,128,128,0.35)' }]}>
@@ -500,7 +495,6 @@ export default function TimetableImportScreen() {
               onPress={onImport}
               disabled={importing}
               style={[styles.importBtn, { opacity: importing ? 0.6 : 1 }]}>
-              <GlassSurface radius={12} />
               {importing && <ActivityIndicator size="small" color="#fff" />}
               <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
                 {importing ? '正在导入…' : '导入到课表'}
