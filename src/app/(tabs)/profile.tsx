@@ -87,6 +87,7 @@ import { UiModePicker } from '@/components/ui-mode-picker';
 import { setSuperGlass } from '@/lib/super-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
 import { setMinimalMode } from '@/lib/minimal-mode';
+import { resetAppearanceToDefault } from '@/lib/appearance-reset';
 import { useMinimalMode } from '@/hooks/use-minimal-mode';
 import { useScheduleSource } from '@/hooks/use-schedule-source';
 import { OnboardingModal } from '@/components/onboarding';
@@ -821,9 +822,13 @@ export default function ProfileScreen() {
                   const next = !minimal;
                   setMinimalMode(next);
                   if (next) {
-                    // 极简: 课表用 Default(classic) 界面, 个人化外观设置一并移除
-                    void saveTimetableUI('classic');
-                    router.replace('/home' as never);
+                    void (async () => {
+                      // 极简: 彻底恢复默认外观(纯白/原版界面/无背景/无玻璃材质)
+                      await resetAppearanceToDefault();
+                      // 课表用 Default(classic) 界面
+                      await saveTimetableUI('classic');
+                      router.replace('/home' as never);
+                    })();
                   }
                 }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

@@ -122,6 +122,13 @@ export async function adoptCustomForBackground(): Promise<void> {
   if (cache.presetId !== 'custom') await setPresetId('custom');
 }
 
+/** 清空"自定义"外观快照(恢复默认外观时用: 之后切回"自定义"不会复活旧外观) */
+export async function clearAppearanceSnapshot(): Promise<void> {
+  cache.snap = null;
+  await AsyncStorage.removeItem(SNAP_KEY).catch(() => {});
+  notify();
+}
+
 /** 非自定义档下修改配色类设置时, 保持背景清除(背景图只属于自定义档) */
 async function clearBgIfNotCustom(): Promise<void> {
   if (cache.presetId !== 'custom' && getBackground().uri) {
