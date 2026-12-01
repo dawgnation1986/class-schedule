@@ -270,7 +270,7 @@ export async function openChannelNotificationSettings(channelId: string): Promis
   }
 }
 
-const BATTERY_ASKED_KEY = 'notif.battery-asked.v1';
+const BATTERY_ASKED_KEY = 'notif.battery-asked.v2';
 
 /** 打开系统「忽略电池优化」授权页: 国产系统不开自启动也能按时收到提醒 */
 export async function requestIgnoreBatteryOptimizations(): Promise<boolean> {
@@ -281,6 +281,77 @@ export async function requestIgnoreBatteryOptimizations(): Promise<boolean> {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const IntentLauncher = require('expo-intent-launcher') as typeof import('expo-intent-launcher');
     await IntentLauncher.startActivityAsync('android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', {
+      data: `package:${pkg}`,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 打开厂商「自启动管理」页(小米/华为/荣耀/OPPO/vivo 等), 找不到时退回应用详情页 */
+export async function openAutoStartSettings(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const pkg = Constants.expoConfig?.android?.package;
+    if (!pkg) return false;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const IntentLauncher = require('expo-intent-launcher') as typeof import('expo-intent-launcher');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Device = require('expo-device') as typeof import('expo-device');
+    const maker = String(Device.manufacturer ?? '').toLowerCase();
+    const targets: { pkg: string; cls: string; action?: string }[] = [];
+    if (/xiaomi|redmi|poco/.test(maker)) {
+      targets.push({
+        pkg: 'com.miui.securitycenter',
+        cls: 'com.miui.permcenter.autostart.AutoStartManagementActivity',
+        action: 'miui.intent.action.OP_AUTO_START',
+      });
+    }
+    if (/huawei/.test(maker)) {
+      targets.push({
+        pkg: 'com.huawei.systemmanager',
+        cls: 'com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity',
+      });
+    }
+    if (/honor/.test(maker)) {
+      targets.push({
+        pkg: 'com.hihonor.systemmanager',
+        cls: 'com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity',
+      });
+    }
+    if (/oppo|realme|oneplus/.test(maker)) {
+      targets.push({
+        pkg: 'com.coloros.safecenter',
+        cls: 'com.coloros.safecenter.permission.startup.StartupAppListActivity',
+      });
+      targets.push({
+        pkg: 'com.oppo.safe',
+        cls: 'com.oppo.safe.permission.startup.StartupAppListActivity',
+      });
+    }
+    if (/vivo|iqoo/.test(maker)) {
+      targets.push({
+        pkg: 'com.vivo.permissionmanager',
+        cls: 'com.vivo.permissionmanager.activity.BgStartUpManagerActivity',
+      });
+    }
+    if (/meizu/.test(maker)) {
+      targets.push({ pkg: 'com.meizu.safe', cls: 'com.meizu.safe.permission.SmartBGActivity' });
+    }
+    for (const t of targets) {
+      try {
+        await IntentLauncher.startActivityAsync(t.action ?? 'android.intent.action.MAIN', {
+          packageName: t.pkg,
+          className: t.cls,
+        });
+        return true;
+      } catch {
+        // 该机型没有这个页面, 试下一个
+      }
+    }
+    // 兜底: 应用详情页, 用户可手动找到「自启动 / 后台管理」
+    await IntentLauncher.startActivityAsync('android.settings.APPLICATION_DETAILS_SETTINGS', {
       data: `package:${pkg}`,
     });
     return true;
@@ -309,10 +380,11 @@ export async function initNotifications(): Promise<void> {
     setTimeout(() => {
       Alert.alert(
         '让提醒准时弹出',
-        '小米/华为/荣耀等手机会在锁屏后限制后台, 导致上下课提醒延迟或不弹。\n\n允许本应用忽略电池优化后, 通常无需再手动打开「自启动」。',
+        '小米/华为/荣耀/OPPO/vivo 等手机会在锁屏或重启后限制后台, 导致上下课提醒延迟或不弹。\n\n建议两步都完成：\n① 允许「忽略电池优化」\n② 在系统设置里允许「自启动」',
         [
           { text: '暂不', style: 'cancel' },
-          { text: '去设置', onPress: () => void requestIgnoreBatteryOptimizations() },
+          { text: '自启动设置', onPress: () => void openAutoStartSettings() },
+          { text: '忽略电池优化', onPress: () => void requestIgnoreBatteryOptimizations() },
         ],
       );
     }, 1200);

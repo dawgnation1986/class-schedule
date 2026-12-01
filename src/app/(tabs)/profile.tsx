@@ -70,6 +70,8 @@ import {
   getReminderMinutes,
   openChannelNotificationSettings,
   openNotificationSettings,
+  openAutoStartSettings,
+  requestIgnoreBatteryOptimizations,
   setDailyReportEnabled,
   setExamRemindersEnabled,
   setReminderMinutes,
@@ -445,6 +447,7 @@ export default function ProfileScreen() {
     { title: '考试提醒 (考前一天/当天自动提醒)', kw: '考试 提醒 通知 考场 考前', hint: '提醒与通知', icon: 'pencil-outline' as const, go: () => goSection('notify') },
     { title: '每日早报 (7点天气/第一节课/考试)', kw: '早报 每日 天气 第一节课 通知 早上', hint: '提醒与通知', icon: 'sunny-outline' as const, go: () => goSection('notify') },
     { title: '通知设置 (悬浮/声音/振动/锁屏显示)', kw: '通知 设置 悬浮 横幅 声音 振动 锁屏 显示 渠道', hint: '提醒与通知', icon: 'notifications-circle-outline' as const, go: () => goSection('notify') },
+    { title: '自启动 / 后台权限 (重启后提醒仍然生效)', kw: '自启动 后台 权限 电池 优化 省电 重启 熄屏 提醒 不走', hint: '提醒与通知', icon: 'battery-half-outline' as const, go: () => goSection('notify') },
     { title: '天气城市 (跟随定位/手动设置)', kw: '天气 城市 定位 温度 手动', hint: '提醒与通知', icon: 'cloud-outline' as const, go: () => { goSection('notify'); setWxOpen(true); } },
     { title: '倒计时 (四六级/期末考试)', kw: '倒计时 四六级 期末 考试 日期', hint: '课表与学习', icon: 'hourglass-outline' as const, go: () => goSection('schedule') },
     { title: '课表数据设置 (内置课表/外置课表 开关, 课表预览, 云端同步)', kw: '课表 数据 设置 数据源 内置 外置 导入 外部 切换 预览 开关 同步', hint: '独立页面', icon: 'swap-horizontal-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-source' as never); } },
@@ -1434,6 +1437,25 @@ export default function ProfileScreen() {
                 onPress={() => void openNotificationSettings()}
                 style={[styles.timesBtn, glassBorder(), { flex: 1, backgroundColor: glass ? 'transparent' : colors.backgroundSelected }]}>
                 <Text style={{ color: colors.text, fontSize: 12 }}>系统通知设置</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={[styles.subBlock, styles.hairline, { borderTopColor: glass ? glassLine : 'rgba(100,116,139,0.18)' }]}>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>自启动 / 后台权限</Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2, lineHeight: 18 }}>
+              小米/华为/荣耀/OPPO/vivo 等机型需要在系统里允许「自启动」并关闭电池限制，否则重启手机或锁屏后提醒可能不响。两步都建议开启。
+            </Text>
+            <View style={[styles.timesBtnRow, { marginTop: 10, marginBottom: 0 }]}>
+              <Pressable
+                onPress={() => void requestIgnoreBatteryOptimizations()}
+                style={[styles.timesBtn, glassBorder(), { flex: 1, backgroundColor: glass ? 'transparent' : colors.backgroundSelected }]}>
+                <Text style={{ color: colors.text, fontSize: 12 }}>忽略电池优化</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void openAutoStartSettings()}
+                style={[styles.timesBtn, glassBorder(), { flex: 1, backgroundColor: glass ? 'transparent' : colors.backgroundSelected }]}>
+                <Text style={{ color: colors.text, fontSize: 12 }}>去自启动设置</Text>
               </Pressable>
             </View>
           </View>
