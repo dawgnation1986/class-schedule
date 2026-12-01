@@ -385,6 +385,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     borderRadius: 12,
     borderWidth: 1,
+    borderColor: 'rgba(128,128,128,0.22)',
     paddingVertical: 12,
     paddingHorizontal: 8,
     alignItems: 'center',

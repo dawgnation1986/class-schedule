@@ -27,7 +27,7 @@ import { primeGlassSkin } from '@/lib/glass-skin';
 import { primeTabBarLook } from '@/lib/tab-bar-style';
 import { requestClassAccess, resetAccessAndEnsureDirs } from '@/lib/class-folder';
 import { writeCacheSnapshot } from '@/lib/cache-snapshot';
-import { checkGradeUpdates, initNotifications, maintainNotifications, refreshTimetableAndRemind } from '@/lib/notifications';
+import { checkGradeUpdates, initNotifications, maintainNotifications, primeReminders, refreshTimetableAndRemind } from '@/lib/notifications';
 import { runNotifySelfCheck } from '@/lib/notify-log';
 
 SplashScreen.preventAutoHideAsync();
@@ -64,13 +64,15 @@ export default function RootLayout() {
     void primeGlassSkin();
     void primeTabBarLook();
     void primeBackground();
-    void initNotifications()
-      .then(() => maintainNotifications())
-      .then((r) => {
-        void checkGradeUpdates();
-        // 通知自检: 每天最多一次, 结果写入 /Class/日志/通知自检-*.log, 不弹通知时有据可查
-        void runNotifySelfCheck(r.upgraded ? '安装/更新后维护' : '启动自检');
-      });
+    // 先做通知维护(升级/重装时重建渠道并重置授权引导), 再申请权限并引导自启动
+    void maintainNotifications().then(async (r) => {
+      await initNotifications();
+      // 维护时还没有权限(首次安装): 授权后补排一次提醒
+      if (r.permission !== 'granted') void primeReminders();
+      void checkGradeUpdates();
+      // 通知自检: 每天最多一次, 结果写入 /Class/日志/通知自检-*.log, 不弹通知时有据可查
+      void runNotifySelfCheck('启动自检');
+    });
     // /Class 公共目录: 建齐子目录并写课表缓存快照; 未授权时仅首次自动跳系统授权页
     void resetAccessAndEnsureDirs().then((ok) => {
       void writeCacheSnapshot();

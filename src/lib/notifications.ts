@@ -461,14 +461,18 @@ export async function maintainNotifications(): Promise<MaintainResult> {
   if (upgraded) await AsyncStorage.setItem(APP_VERSION_KEY, version).catch(() => {});
 
   let permission: MaintainResult['permission'] = 'denied';
+  // 只有"用户已明确拒绝且系统不再弹窗"才提示去设置; 首次安装(undetermined)交给 initNotifications 申请
+  let blocked = false;
   try {
-    permission = (await Notifications.getPermissionsAsync()).granted ? 'granted' : 'denied';
+    const p = await Notifications.getPermissionsAsync();
+    permission = p.granted ? 'granted' : 'denied';
+    blocked = !p.granted && p.status === 'denied' && p.canAskAgain === false;
   } catch {
     permission = 'denied';
   }
   if (permission === 'granted') await primeReminders();
-  // 权限被拒时每个版本提醒一次去系统设置打开, 否则永远收不到提醒
-  if (permission === 'denied') {
+  // 系统不再弹权限框时, 每个版本提醒一次去系统设置打开
+  if (blocked) {
     try {
       const askedKey = `notif.denied-prompt.${version}`;
       if (!(await AsyncStorage.getItem(askedKey))) {
