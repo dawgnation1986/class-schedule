@@ -27,6 +27,40 @@ const remindSubs = new Set<() => void>();
 let lastTimetable: Timetable | null = null;
 let rescheduleTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** 通知运行态(内存): 只给自检日志/开发者选项看, 不落盘; 用来判断"到底排没排、有没有收到" */
+export type NotifyRuntime = {
+  initedAt: string | null;
+  handlerReady: boolean;
+  lastScheduleAt: string | null;
+  lastScheduleCount: number;
+  lastScheduleError: string | null;
+  lastTestAt: string | null;
+  lastTestResult: string | null;
+  lastReceivedAt: string | null;
+  lastOpenedAt: string | null;
+};
+
+const runtime: NotifyRuntime = {
+  initedAt: null,
+  handlerReady: false,
+  lastScheduleAt: null,
+  lastScheduleCount: 0,
+  lastScheduleError: null,
+  lastTestAt: null,
+  lastTestResult: null,
+  lastReceivedAt: null,
+  lastOpenedAt: null,
+};
+
+export function getNotifyRuntime(): NotifyRuntime {
+  return { ...runtime };
+}
+
+function clock(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
 function clampMin(v: unknown): number {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(30, Math.max(0, n)) : 0;
@@ -76,6 +110,7 @@ let handlerReady = false;
 function ensureForegroundHandler(Notifications: NotificationsModule): void {
   if (handlerReady || Platform.OS === 'web') return;
   handlerReady = true;
+  runtime.handlerReady = true;
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -122,6 +157,8 @@ export const GRADE_CHANNEL_ID = 'grade-update-v2';
 
 /** 渠道结构版本: 需要强制重建一次渠道时 +1 */
 const CHANNEL_SCHEMA = 2;
+/** Android 里"能弹横幅/悬浮"的最低重要级(IMPORTANCE_HIGH); 高于它的数值(部分机型报 6)都算正常 */
+export const BANNER_MIN_IMPORTANCE = 4;
 const SCHEMA_KEY = 'notif.channel.schema.v1';
 
 /** 历史渠道 ID(合并渠道 + 旧版本各渠道), 启动时清理, 避免系统设置里残留重复项 */
@@ -169,8 +206,10 @@ export async function ensureReminderChannel(force = false): Promise<ReminderChan
   if (!Notifications || Platform.OS !== 'android') return 'unavailable';
   try {
     const schema = Number(await AsyncStorage.getItem(SCHEMA_KEY)) || 0;
-    // 渠道属性创建后不可修改: 结构版本升级或强制修复时, 删掉旧渠道按新默认值重建
-    const rebuild = force || schema < CHANNEL_SCHEMA;
+    // 渠道属性创建后不可修改: 只有结构版本升级才强制重建,
+    // 其余情况只修复"真的弹不出横幅"的渠道, 避免每次修复都把用户调好的声音/振动重置掉
+    const schemaOutdated = schema < CHANNEL_SCHEMA;
+    void force;
 
     // 清理历史渠道 ID(含旧合并渠道), 避免系统设置里出现重复/属性不全的条目
     for (const id of LEGACY_CHANNEL_IDS) {
@@ -182,8 +221,10 @@ export async function ensureReminderChannel(force = false): Promise<ReminderChan
     let worst: ReminderChannelStatus = 'ok';
     for (const def of NOTIFICATION_CHANNELS) {
       const ch = await Notifications.getNotificationChannelAsync(def.id);
-      const healthy = !!ch && Number(ch.importance) === Notifications.AndroidImportance.MAX;
-      if (healthy && !rebuild) continue;
+      const imp = ch ? Number(ch.importance) : -1;
+      // 重要级 >= HIGH 就能弹横幅; 部分机型把 MAX 报成 6, 不能与枚举做等值比较
+      const healthy = !!ch && Number.isFinite(imp) && imp >= BANNER_MIN_IMPORTANCE;
+      if (healthy && !schemaOutdated) continue;
       if (ch) await Notifications.deleteNotificationChannelAsync(def.id);
       await Notifications.setNotificationChannelAsync(
         def.id,
@@ -199,12 +240,14 @@ export async function ensureReminderChannel(force = false): Promise<ReminderChan
   }
 }
 
-/** 渠道体检: 逐项检查重要级/声音/振动/锁屏可见, 供设置页如实展示(系统开关无法用代码强制开启) */
+/** 渠道体检: 只把"真的会导致不弹"的问题算异常; 声音/振动/锁屏是用户偏好, 只记原始值供诊断 */
 export type ChannelHealth = {
   id: string;
   name: string;
   exists: boolean;
   issues: string[];
+  /** 系统返回的原始数值, 写日志/诊断用 */
+  raw?: string;
 };
 
 export async function checkNotificationChannels(): Promise<ChannelHealth[]> {
@@ -220,12 +263,13 @@ export async function checkNotificationChannels(): Promise<ChannelHealth[]> {
         out.push({ id: def.id, name: def.name, exists: false, issues: ['渠道未创建'] });
         continue;
       }
+      const imp = Number(ch.importance);
       const issues: string[] = [];
-      if (Number(ch.importance) < Notifications.AndroidImportance.MAX) issues.push('横幅/悬浮');
-      if (!ch.sound) issues.push('声音');
-      if (ch.enableVibrate === false || !ch.vibrationPattern?.length) issues.push('振动');
-      if (Number(ch.lockscreenVisibility) !== Notifications.AndroidNotificationVisibility.PUBLIC) issues.push('锁屏显示');
-      out.push({ id: def.id, name: def.name, exists: true, issues });
+      if (!Number.isFinite(imp) || imp < BANNER_MIN_IMPORTANCE) issues.push('重要级不足(弹不出横幅)');
+      const raw = `importance=${imp} sound=${ch.sound === null || ch.sound === undefined ? '无' : '有'} vibrate=${
+        ch.enableVibrate === false ? '关' : '开'
+      } lockscreen=${String(ch.lockscreenVisibility)}`;
+      out.push({ id: def.id, name: def.name, exists: true, issues, raw });
     } catch {
       out.push({ id: def.id, name: def.name, exists: false, issues: ['读取失败'] });
     }
@@ -364,6 +408,18 @@ export async function openAutoStartSettings(): Promise<boolean> {
 export async function initNotifications(): Promise<void> {
   const Notifications = loadNotifications();
   if (!Notifications) return;
+  runtime.initedAt = clock();
+  try {
+    // 记录"真的收到了/点开了", 日志里才有判断依据
+    Notifications.addNotificationReceivedListener(() => {
+      runtime.lastReceivedAt = clock();
+    });
+    Notifications.addNotificationResponseReceivedListener(() => {
+      runtime.lastOpenedAt = clock();
+    });
+  } catch {
+    // 监听注册失败不影响提醒
+  }
   await ensureReminderChannel();
   try {
     let p = await Notifications.getPermissionsAsync();
@@ -503,12 +559,49 @@ export type NotifySnapshot = {
   scheduled: number;
   examScheduled: number;
   dailyScheduled: number;
+  /** 上下课提醒条数 */
+  classScheduled: number;
+  /** 下一条提醒的触发时间(本地时间) */
+  nextAt: string | null;
+  /** 最近 5 条待触发提醒 */
+  upcoming: string[];
+  /** 内存里的运行态 */
+  runtime: NotifyRuntime;
 };
+
+/** 触发器 → 毫秒时间戳; 不同版本字段名不同, 都兜一下 */
+function triggerMs(t: unknown): number | null {
+  if (!t || typeof t !== 'object') return null;
+  const o = t as Record<string, unknown>;
+  if (o.date instanceof Date) return o.date.getTime();
+  if (typeof o.date === 'number') return o.date;
+  if (typeof o.value === 'number') return o.value;
+  if (o.type === 'timeInterval' && typeof o.seconds === 'number') return Date.now() + o.seconds * 1000;
+  return null;
+}
+
+function fmtAt(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 
 export async function collectNotifySnapshot(): Promise<NotifySnapshot> {
   const Notifications = loadNotifications();
+  const runtime = getNotifyRuntime();
   if (!Notifications) {
-    return { supported: false, permission: 'unavailable', channels: [], scheduled: 0, examScheduled: 0, dailyScheduled: 0 };
+    return {
+      supported: false,
+      permission: 'unavailable',
+      channels: [],
+      scheduled: 0,
+      examScheduled: 0,
+      dailyScheduled: 0,
+      classScheduled: 0,
+      nextAt: null,
+      upcoming: [],
+      runtime,
+    };
   }
   let permission: NotifySnapshot['permission'] = 'denied';
   try {
@@ -519,15 +612,34 @@ export async function collectNotifySnapshot(): Promise<NotifySnapshot> {
   let scheduled = 0;
   let examScheduled = 0;
   let dailyScheduled = 0;
+  let nextAt: string | null = null;
+  let upcoming: string[] = [];
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
     scheduled = all.length;
     examScheduled = all.filter((n) => n.identifier.startsWith(EXAM_PREFIX)).length;
     dailyScheduled = all.filter((n) => n.identifier.startsWith(DAILY_PREFIX)).length;
+    const timed = all
+      .map((n) => ({ id: n.identifier, ms: triggerMs(n.trigger) }))
+      .filter((x): x is { id: string; ms: number } => x.ms !== null)
+      .sort((a, b) => a.ms - b.ms);
+    if (timed.length) nextAt = fmtAt(timed[0].ms);
+    upcoming = timed.slice(0, 5).map((x) => `${fmtAt(x.ms)} ${x.id.split('|').pop()?.slice(0, 4) ?? ''}`.trim());
   } catch {
     // 读取失败按 0 处理
   }
-  return { supported: true, permission, channels: await checkNotificationChannels(), scheduled, examScheduled, dailyScheduled };
+  return {
+    supported: true,
+    permission,
+    channels: await checkNotificationChannels(),
+    scheduled,
+    examScheduled,
+    dailyScheduled,
+    classScheduled: Math.max(0, scheduled - examScheduled - dailyScheduled),
+    nextAt,
+    upcoming,
+    runtime,
+  };
 }
 
 /** 开发者选项: 发一条测试通知(seconds 秒后), 返回结果供界面提示 */
@@ -553,9 +665,14 @@ export async function scheduleTestNotification(
         channelId: Platform.OS === 'android' ? START_CHANNEL_ID : undefined,
       },
     });
+    runtime.lastTestAt = clock();
+    runtime.lastTestResult = `已排 1 条(约 ${seconds}s 后)`;
     return { ok: true, id };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    const msg = e instanceof Error ? e.message : String(e);
+    runtime.lastTestAt = clock();
+    runtime.lastTestResult = `失败：${msg}`;
+    return { ok: false, error: msg };
   }
 }
 
@@ -880,11 +997,17 @@ export async function scheduleClassReminders(timetable: Timetable) {
 
     const perm = await Notifications.getPermissionsAsync();
     const ok = perm.granted || (await Notifications.requestPermissionsAsync()).granted;
-    if (!ok) return;
+    if (!ok) {
+      runtime.lastScheduleAt = clock();
+      runtime.lastScheduleCount = 0;
+      runtime.lastScheduleError = '通知权限未授予，未排任何提醒';
+      return;
+    }
     await ensureReminderChannel();
     await Notifications.cancelAllScheduledNotificationsAsync();
 
     const now = new Date();
+    let count = 0;
     for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
       const day = new Date(now);
       day.setDate(now.getDate() + dayOffset);
@@ -921,6 +1044,7 @@ export async function scheduleClassReminders(timetable: Timetable) {
               channelId: Platform.OS === 'android' ? START_CHANNEL_ID : undefined,
             },
           });
+          count += 1;
         }
 
         // 下课前 N 分钟
@@ -938,6 +1062,7 @@ export async function scheduleClassReminders(timetable: Timetable) {
               channelId: Platform.OS === 'android' ? END_CHANNEL_ID : undefined,
             },
           });
+          count += 1;
         }
       }
     }
@@ -950,7 +1075,12 @@ export async function scheduleClassReminders(timetable: Timetable) {
     } catch {
       // 补排失败不影响上下课提醒
     }
-  } catch {
+    runtime.lastScheduleAt = clock();
+    runtime.lastScheduleCount = count;
+    runtime.lastScheduleError = null;
+  } catch (e) {
     // 通知是增强功能, 失败静默(如 Expo Go 新版不支持)
+    runtime.lastScheduleAt = clock();
+    runtime.lastScheduleError = e instanceof Error ? e.message : String(e);
   }
 }

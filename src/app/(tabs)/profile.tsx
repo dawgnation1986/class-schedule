@@ -1437,7 +1437,13 @@ export default function ProfileScreen() {
                     .then((r) => {
                       loadChannels();
                       ToastAndroid.show(
-                        r === 'unavailable' ? '当前环境不支持通知渠道' : '已按默认值重建通知渠道，建议到系统设置确认一遍',
+                        r === 'unavailable'
+                          ? '当前环境不支持通知渠道'
+                          : r === 'ok'
+                            ? '渠道正常（重要级足够弹横幅），未做任何改动'
+                            : r === 'created'
+                              ? '已创建缺失的通知渠道'
+                              : '原渠道重要级不足，已按默认值重建',
                         ToastAndroid.LONG,
                       );
                     })

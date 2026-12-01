@@ -458,11 +458,11 @@ export default function DevScreen() {
                   Alert.alert(
                     '渠道修复结果',
                     st === 'ok'
-                      ? '渠道已存在且重要级为 MAX, 无需修复'
+                      ? '渠道正常（重要级 ≥ HIGH，能弹横幅），未做任何改动'
                       : st === 'created'
                         ? '渠道之前不存在, 已自动创建(MAX)'
                         : st === 'recreated'
-                          ? '原渠道重要级不足, 已删除并重建(MAX) ← 这就是之前不弹横幅的原因'
+                          ? '原渠道重要级不足, 已按默认值重建(MAX)'
                           : '通知模块不可用(Expo Go 环境?)',
                   ),
                 )

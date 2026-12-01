@@ -1,8 +1,8 @@
 /**
- * 通知自检日志: 不弹通知时把 权限 / 渠道 / 排期 / 课表缓存 写进 /Class/日志/。
+ * 通知自检日志: 只记录"运行态 + 系统原始数值", 用于判断提醒为什么没生效。
  * - App 启动时最多自动跑一次(每天一次), 避免刷屏
  * - 开发者选项里可手动跑一次(force), 结果直接展示在页面上
- * - 自启动权限无法用代码检测, 日志里标注需要人工到系统设置确认
+ * - 自启动权限无法用代码检测, 日志里只留一行人工确认提示
  */
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,7 +12,6 @@ import * as Device from 'expo-device';
 import { DIR_LOG, getAccessMode, hasClassAccess, lastAccessError, readText, writeText } from './class-folder';
 import { beijingNow } from './timetable';
 import { loadTimetableCache, weekKeyOf } from './settings';
-import { getPeriodTimes } from './schedule-times';
 import { collectNotifySnapshot } from './notifications';
 
 const DAY_KEY = 'notif.selfcheck.day.v1';
@@ -44,57 +43,63 @@ function dayKey(d = new Date()): string {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
 }
 
-/** 生成日志正文 */
+/** 生成日志正文: 只写运行态与原始数值, 便于判断"到底哪一步没生效" */
 async function buildReport(reason: string): Promise<string> {
   const now = new Date();
   const snap = await collectNotifySnapshot();
+  const rt = snap.runtime;
   const lines: string[] = [];
 
   lines.push(`===== ${stamp(now)} · 触发：${reason} =====`);
-  lines.push(`版本：${Constants.expoConfig?.version ?? '未知'}（${Platform.OS} ${Platform.Version}）`);
+  const device = `${Device.manufacturer ?? ''} ${Device.deviceName ?? Device.modelName ?? ''}`.trim();
   lines.push(
-    `机型：${Device.manufacturer ?? '未知'} ${Device.deviceName ?? Device.modelName ?? ''} · ${
-      Device.osVersion ?? ''
-    }`.trim(),
+    `版本：${Constants.expoConfig?.version ?? '未知'}（${Platform.OS} ${Platform.Version}）· 机型：${device || '未知'}`,
   );
   lines.push(
     `通知权限：${
       snap.permission === 'granted' ? '已授予' : snap.permission === 'denied' ? '未授予（需在系统设置打开）' : '当前环境不支持'
-    }`,
+    } · 前台展示 handler：${rt.handlerReady ? '已注册' : '未注册'}`,
   );
 
   if (snap.channels.length) {
-    lines.push('通知渠道：');
+    lines.push('渠道原始值：');
     for (const c of snap.channels) {
-      lines.push(
-        `  · ${c.name}：${c.exists ? (c.issues.length ? `异常（${c.issues.join('、')}）` : '正常') : '未创建'}`,
-      );
+      const state = !c.exists ? '未创建' : c.issues.length ? `异常（${c.issues.join('、')}）` : '正常';
+      lines.push(`  · ${c.name}：${state}${c.raw ? ` · ${c.raw}` : ''}`);
     }
   }
-  lines.push(`已排提醒：${snap.scheduled} 条（考试 ${snap.examScheduled} · 早报 ${snap.dailyScheduled}）`);
+
+  lines.push('运行态（本次进程内存）：');
+  lines.push(`  · 初始化：${rt.initedAt ?? '未初始化'}`);
+  lines.push(
+    `  · 最近排期：${rt.lastScheduleAt ?? '无'}${
+      rt.lastScheduleCount ? ` · 上下课 ${rt.lastScheduleCount} 条` : ''
+    }${rt.lastScheduleError ? ` · 失败：${rt.lastScheduleError}` : rt.lastScheduleAt ? ' · 成功' : ''}`,
+  );
+  lines.push(`  · 最近测试通知：${rt.lastTestAt ?? '无'}${rt.lastTestResult ? ` · ${rt.lastTestResult}` : ''}`);
+  lines.push(`  · 最近收到通知：${rt.lastReceivedAt ?? '无'} · 最近点击通知：${rt.lastOpenedAt ?? '无'}`);
+
+  lines.push(
+    `系统排期：共 ${snap.scheduled} 条（上下课 ${snap.classScheduled} · 考试 ${snap.examScheduled} · 早报 ${
+      snap.dailyScheduled
+    }）· 下一条：${snap.nextAt ?? '无'}`,
+  );
+  for (const u of snap.upcoming) lines.push(`  · ${u}`);
 
   try {
     const cached = await loadTimetableCache();
     if (!cached) lines.push('课表缓存：无（需先打开课表页刷新一次）');
     else {
       const thisWeek = cached.weekKey === weekKeyOf(beijingNow());
-      lines.push(`课表缓存：${cached.weekKey}${thisWeek ? '（本周）' : '（旧周，不会按它排提醒）'}`);
+      lines.push(`课表缓存：${cached.weekKey}${thisWeek ? '（本周，按它排期）' : '（旧周，不排期）'}`);
     }
   } catch {
     lines.push('课表缓存：读取失败');
   }
 
-  const times = getPeriodTimes();
-  const rows = ['1-2', '3-4', '5-6', '7-8', '9-10']
-    .filter((p) => times[p])
-    .map((p) => `${p} ${times[p]![0]}-${times[p]![1]}`);
-  lines.push(`作息时间：${rows.length ? rows.join(' / ') : '未设置'}`);
-
   const access = (await hasClassAccess()) ? await getAccessMode() : null;
   lines.push(`Class 目录：${access ? `可写（${access}）` : `不可写${lastAccessError ? `：${lastAccessError}` : ''}`}`);
-
-  lines.push('自启动权限：系统未提供查询接口，需人工到「系统设置 → 应用管理 → 自启动/后台管理」确认已允许');
-  lines.push('电池优化：建议在「系统设置 → 电池 → 忽略电池优化」中允许本应用');
+  lines.push('自启动权限：系统不提供查询接口，只能人工到「设置 → 应用 → 自启动」确认');
   lines.push('');
   return lines.join('\n');
 }
