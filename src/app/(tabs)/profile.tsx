@@ -49,7 +49,6 @@ import { loadSessionName } from '@/lib/portal';
 import { getCaptchaAutoEnabled, setCaptchaAutoEnabled } from '@/lib/captcha-ocr';
 import { loadSettings, loadTimetableCache } from '@/lib/settings';
 import { loadTimetableUI, saveTimetableUI, type TimetableUI } from '@/lib/settings';
-import { confirmTimetableExport } from '@/lib/calendar-export';
 import {
   activeSourceLabel,
   clearCustomTimes,
@@ -87,6 +86,9 @@ import { setSuperGlass } from '@/lib/super-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
 import { setMinimalMode } from '@/lib/minimal-mode';
 import { useMinimalMode } from '@/hooks/use-minimal-mode';
+import { setScheduleSource } from '@/lib/schedule-source';
+import { useScheduleSource } from '@/hooks/use-schedule-source';
+import { clearImportedTimetable, loadImportedTimetable } from '@/lib/timetable-ocr';
 import { OnboardingModal } from '@/components/onboarding';
 import { TourTarget, registerTourScroller, registerTourResetter, startCoachTour } from '@/components/tour';
 import { AgreementModal } from '@/components/agreement';
@@ -119,6 +121,14 @@ const SECTION_TITLES: Record<SectionKey, string> = {
   about: '关于与支持',
   update: '检查更新',
 };
+
+/** 时间戳 → 9月12日 14:05 */
+function shortTime(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(
+    d.getMinutes(),
+  ).padStart(2, '0')}`;
+}
 
 /** 手动编辑每节起止时间 */
 function TimesEditorModal({
@@ -307,6 +317,8 @@ export default function ProfileScreen() {
   const superGlass = useSuperGlass();
   // 极简模式: 隐藏外观与个性化、云备份、赞助等非必要入口
   const minimal = useMinimalMode();
+  // 课表数据源: 内置(教务系统) / 外置(导入)
+  const scheduleSource = useScheduleSource();
   const glassLine = scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
   const glassBorder = (active = false) =>
     glass ? { borderWidth: 1, borderColor: active ? 'rgba(37,99,235,0.55)' : glassLine } : null;
@@ -352,6 +364,15 @@ export default function ProfileScreen() {
       }
     }, []),
   );
+  // 外部课表导入状态: 进入「课表与学习」或切换数据源时重新读取
+  useEffect(() => {
+    if (section !== 'schedule') return;
+    void loadImportedTimetable().then((r) => {
+      setHasImported(!!r);
+      setImportedAt(r?.at ?? 0);
+    });
+  }, [section, scheduleSource]);
+
   // 顶部搜索框(点击放大镜展开)
   const [searchOpen, setSearchOpen] = useState(false);
   // 本机个人资料(头像/昵称/QQ)与主站登录姓名
@@ -359,6 +380,8 @@ export default function ProfileScreen() {
   const [portalName, setPortalName] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [source, setSource] = useState<string>(activeSourceLabel());
+  const [hasImported, setHasImported] = useState(false);
+  const [importedAt, setImportedAt] = useState(0);
   const [showTimes, setShowTimes] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
@@ -445,7 +468,9 @@ export default function ProfileScreen() {
     { title: '通知设置 (悬浮/声音/振动/锁屏显示)', kw: '通知 设置 悬浮 横幅 声音 振动 锁屏 显示 渠道', hint: '提醒与通知', icon: 'notifications-circle-outline' as const, go: () => goSection('notify') },
     { title: '天气城市 (跟随定位/手动设置)', kw: '天气 城市 定位 温度 手动', hint: '提醒与通知', icon: 'cloud-outline' as const, go: () => { goSection('notify'); setWxOpen(true); } },
     { title: '倒计时 (四六级/期末考试)', kw: '倒计时 四六级 期末 考试 日期', hint: '课表与学习', icon: 'hourglass-outline' as const, go: () => goSection('schedule') },
-    { title: '课表截图导入 (图片识别课程)', kw: '课表 截图 导入 OCR 识别 图片 相册 扫描 拍照', hint: '独立页面', icon: 'scan-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-ocr' as never); } },
+    { title: '课表数据源 (内置课表/外置课表, 云端同步)', kw: '课表 数据源 内置 外置 导入 外部 切换 同步', hint: '课表与学习', icon: 'swap-horizontal-outline' as const, go: () => goSection('schedule') },
+    { title: '课表截图导入 (图片识别课程)', kw: '课表 截图 导入 OCR 识别 图片 相册 扫描 拍照 JSON TXT CSV', hint: '独立页面', icon: 'scan-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-ocr' as never); } },
+    { title: '导出课表 (JSON/Excel/图片/PPT/日历)', kw: '导出 课表 json txt csv excel xlsx 图片 png ppt 日历 ics', hint: '独立页面', icon: 'download-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-export' as never); } },
     { title: '每日新闻 (要闻/即时)', kw: '新闻 每日 要闻 即时 资讯 热点 中国新闻网', hint: '独立页面', icon: 'newspaper-outline' as const, go: () => { setSearchOpen(false); router.push('/news' as never); } },
     { title: '宝贝回家 (公益寻亲/防拐)', kw: '公益 宝贝回家 寻亲 寻人 防拐 打拐 报警 DNA 采血 团圆', hint: '独立页面', icon: 'heart-outline' as const, go: () => { setSearchOpen(false); router.push('/welfare' as never); } },
     { title: '备份导出 / 导入 / 保存到手机', kw: '备份 导出 导入 保存 手机 换机 迁移 JSON', hint: '账号与数据', icon: 'save-outline' as const, go: () => goSection('account') },
@@ -1197,6 +1222,105 @@ export default function ProfileScreen() {
           </View>
 
           <View style={[styles.subBlock, styles.hairline, { borderTopColor: glass ? glassLine : 'rgba(100,116,139,0.18)' }]}>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>课表数据源</Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+              {scheduleSource === 'external'
+                ? hasImported
+                  ? `当前使用外置课表（${shortTime(importedAt)} 导入）`
+                  : '已选外置课表，但还没有导入数据'
+                : '当前使用教务系统内置课表'}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <Pressable
+                onPress={() => setScheduleSource('builtin')}
+                style={[
+                  styles.linkBtn,
+                  { flex: 1, marginTop: 0, alignItems: 'center' },
+                  glassBorder(scheduleSource === 'builtin'),
+                  {
+                    backgroundColor: glass
+                      ? 'transparent'
+                      : scheduleSource === 'builtin'
+                        ? colors.backgroundSelected
+                        : 'transparent',
+                  },
+                ]}>
+                <Text
+                  style={{
+                    color: scheduleSource === 'builtin' ? colors.primary : colors.text,
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                  }}>
+                  内置课表
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setScheduleSource('external');
+                  if (!hasImported) {
+                    Alert.alert('还没有外部课表', '先导入图片或数据文件，导入后会自动切换为外置课表。', [
+                      { text: '稍后', style: 'cancel' },
+                      { text: '去导入', onPress: () => router.push('/timetable-ocr' as never) },
+                    ]);
+                  }
+                }}
+                style={[
+                  styles.linkBtn,
+                  { flex: 1, marginTop: 0, alignItems: 'center' },
+                  glassBorder(scheduleSource === 'external'),
+                  {
+                    backgroundColor: glass
+                      ? 'transparent'
+                      : scheduleSource === 'external'
+                        ? colors.backgroundSelected
+                        : 'transparent',
+                  },
+                ]}>
+                <Text
+                  style={{
+                    color: scheduleSource === 'external' ? colors.primary : colors.text,
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                  }}>
+                  外置课表
+                </Text>
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <Pressable
+                onPress={() => router.push('/timetable-ocr' as never)}
+                style={[styles.timesBtn, glassBorder(), { flex: 1, backgroundColor: glass ? 'transparent' : colors.backgroundSelected }]}>
+                <Text style={{ color: colors.text, fontSize: 12 }}>导入外部课表</Text>
+              </Pressable>
+              {hasImported && (
+                <Pressable
+                  onPress={() =>
+                    Alert.alert('清除外部课表', '删除已导入的课表，并切回内置课表？', [
+                      { text: '取消', style: 'cancel' },
+                      {
+                        text: '清除',
+                        style: 'destructive',
+                        onPress: () => {
+                          void clearImportedTimetable().then(() => {
+                            setHasImported(false);
+                            setImportedAt(0);
+                            setScheduleSource('builtin');
+                          });
+                        },
+                      },
+                    ])
+                  }
+                  style={[styles.timesBtn, glassBorder(), { flex: 1, backgroundColor: glass ? 'transparent' : colors.backgroundSelected }]}>
+                  <Text style={{ color: '#ef4444', fontSize: 12 }}>清除外部课表</Text>
+                </Pressable>
+              )}
+            </View>
+            <Text style={{ color: colors.textSecondary, fontSize: 10.5, marginTop: 6 }}>
+              数据源选择会跟随「云端备份」同步到其他设备
+            </Text>
+          </View>
+
+          <View style={[styles.subBlock, styles.hairline, { borderTopColor: glass ? glassLine : 'rgba(100,116,139,0.18)' }]}>
             <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>桌面小组件</Text>
             <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 4 }}>
               在桌面查看今日课程、下一节课和倒计时
@@ -1535,18 +1659,12 @@ export default function ProfileScreen() {
             <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>保存到手机 /Class/备份 文件夹</Text>
           </Pressable>
           <Pressable
-            onPress={() =>
-              void loadTimetableCache().then((c) => {
-                if (!c) {
-                  Alert.alert('提示', '还没有缓存课表，先去课表页刷新一次再导出');
-                  return;
-                }
-                confirmTimetableExport(c.tt, () => {});
-              })
-            }
+            onPress={() => router.push('/timetable-export' as never)}
             style={[styles.timesBtn, glassBorder(), { marginTop: 8, backgroundColor: glass ? 'transparent' : colors.backgroundSelected, justifyContent: 'center', minHeight: 40 }]}>
-            <Ionicons name="calendar-outline" size={14} color={glass ? colors.text : '#fff'} />
-            <Text style={{ color: glass ? colors.text : '#fff', fontSize: 12, fontWeight: '700' }}>导出课表到系统日历（.ics）</Text>
+            <Ionicons name="download-outline" size={14} color={glass ? colors.text : '#fff'} />
+            <Text style={{ color: glass ? colors.text : '#fff', fontSize: 12, fontWeight: '700' }}>
+              导出课表（JSON / Excel / 图片 / PPT / 日历）
+            </Text>
           </Pressable>
         </CardWrap>
         )}

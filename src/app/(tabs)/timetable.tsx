@@ -48,9 +48,9 @@ import { getPeriodTimes, subscribeTimes } from '@/lib/schedule-times';
 import { NovaTimetable } from '@/components/timetable-nova';
 import { getExams, type ExamInfo } from '@/lib/school-data';
 import { daysUntil, loadCountdowns, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
-import { confirmTimetableExport } from '@/lib/calendar-export';
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
 import { clearImportedTimetable, loadImportedTimetable } from '@/lib/timetable-ocr';
+import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
 
 const WEEK_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 const WEEK_COLS = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
@@ -393,14 +393,19 @@ function ClassicScreen() {
   const [timetable, setTimetable] = useState<Timetable | null>(null);
   // 打开页面先显示本周的缓存课表(秒开), 后台必定重新拉取最新数据; 截图导入的课表优先
   useEffect(() => {
-    void loadImportedTimetable().then((imp) => {
-      if (!imp) return;
-      setImported(true);
-      setTimetable(imp.tt);
-    });
-    void loadTimetableCache().then((c) => {
+    void (async () => {
+      // 只有数据源选为「外置课表」时才优先展示导入的课表
+      await primeScheduleSource();
+      if (getScheduleSource() === 'external') {
+        const imp = await loadImportedTimetable();
+        if (imp) {
+          setImported(true);
+          setTimetable(imp.tt);
+        }
+      }
+      const c = await loadTimetableCache();
       if (c && c.weekKey === weekKeyOf(beijingNow())) setTimetable((cur) => cur ?? c.tt);
-    });
+    })();
   }, []);
   const [queryType, setQueryType] = useState<QueryType>(DEFAULT_QUERY_TYPE);
   const [loading, setLoading] = useState(false);
@@ -453,11 +458,9 @@ function ClassicScreen() {
     setSettings(target);
     setUsingTemp(!s && !!ov);
     setNow(beijingNow());
-    // 截图导入的课表优先展示; 点"刷新"才回到联网课表
-    if (force) {
-      await clearImportedTimetable();
-      setImported(false);
-    } else {
+    // 数据源为「外置课表」: 只展示导入的课表, 不再联网;
+    // 数据源为「内置课表」: 忽略导入数据, 正常走教务系统(不会删除已导入内容)
+    if (getScheduleSource() === 'external') {
       const imp = await loadImportedTimetable();
       if (imp) {
         setImported(true);
@@ -466,7 +469,12 @@ function ClassicScreen() {
         setLoading(false);
         return;
       }
+      setImported(false);
+      setLoading(false);
+      setError('还没有外部课表。去「我的 → 课表与学习 → 导入外部课表」添加，或切回内置课表');
+      return;
     }
+    setImported(false);
     if (!target) return;
     // 主页的查询类型跟随设置(主页可临时切换查看, 重新进入页面后恢复为设置值)
     if (!type) {
@@ -571,9 +579,10 @@ function ClassicScreen() {
     refresh();
   }, [refresh]);
 
-  /** 退出截图导入, 回到联网课表 */
+  /** 回到内置课表: 清除导入数据并切回联网课表 */
   const exitImported = useCallback(() => {
     void clearImportedTimetable();
+    setScheduleSource('builtin');
     setImported(false);
     refresh(undefined, undefined, undefined, true);
   }, [refresh]);
@@ -656,11 +665,10 @@ function ClassicScreen() {
     }
   }, []);
 
-  /** 导出到系统日历: 生成 .ics 后交给系统分享面板 */
-  const [calendarBusy, setCalendarBusy] = useState(false);
-  const exportToCalendar = useCallback(() => {
-    confirmTimetableExport(timetable, setCalendarBusy);
-  }, [timetable]);
+  /** 打开导出页: JSON / TXT / CSV / Excel / 图片 / PPT / 日历 */
+  const openExport = useCallback(() => {
+    router.push('/timetable-export' as never);
+  }, [router]);
 
   useEffect(() => {
     if (loading || !timetable || timetable.rows.length === 0) return;
@@ -892,11 +900,10 @@ function ClassicScreen() {
             <Text style={{ color: colors.text, fontSize: 13 }}>分享</Text>
           </Pressable>
           <Pressable
-            onPress={exportToCalendar}
-            disabled={calendarBusy}
-            style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement, opacity: calendarBusy ? 0.6 : 1 }]}>
-            <Ionicons name="calendar-outline" size={14} color={colors.text} />
-            <Text style={{ color: colors.text, fontSize: 13 }}>{calendarBusy ? '导出中…' : '导出日历'}</Text>
+            onPress={openExport}
+            style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement }]}>
+            <Ionicons name="download-outline" size={14} color={colors.text} />
+            <Text style={{ color: colors.text, fontSize: 13 }}>导出课表</Text>
           </Pressable>
           <Pressable
             onPress={() => router.push('/timetable-ocr' as never)}
@@ -944,7 +951,7 @@ function ClassicScreen() {
       {imported && (
         <Pressable onPress={exitImported} style={[styles.tempBanner, { backgroundColor: 'rgba(245,158,11,0.15)' }]}>
           <Text style={{ color: '#d97706', fontSize: 12 }}>
-            当前为截图导入课表 · 点击恢复联网课表
+            当前为外部课表 · 点击切回内置课表
           </Text>
         </Pressable>
       )}

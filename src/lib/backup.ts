@@ -10,11 +10,14 @@ import { loadProfile, saveProfile } from '@/lib/profile';
 import { loadSettings } from '@/lib/settings';
 import { getCloudSession } from '@/lib/cloud';
 import { resetCaptchaOcrCache } from '@/lib/captcha-ocr';
+import { reloadScheduleSource } from '@/lib/schedule-source';
 
 /** 备份项: 键值 + 展示用名称(设置页导出摘要按此分组) */
 export const BACKUP_SECTIONS: { key: string; label: string }[] = [
   { key: 'settings.timetable.v1', label: '班级设置' },
   { key: 'settings.timetable-ui.v1', label: '课表界面' },
+  { key: 'schedule.source.v1', label: '课表数据源' },
+  { key: 'timetable.imported.v1', label: '外部课表' },
   { key: 'timetable.querystate.v1', label: '课表查询选项' },
   { key: 'schedule-times.v1', label: '作息时间' },
   { key: 'todos.v1', label: '待办' },
@@ -312,6 +315,8 @@ export async function importBackup(
 
   // OCR 配置有内存缓存, 恢复后立即失效, 不用重启也能生效
   resetCaptchaOcrCache();
+  // 课表数据源(内置/外置)也是内存缓存, 恢复后重新读取
+  await reloadScheduleSource();
 
   return { ok: true, imported: pairs.length + restored, skipped };
 }

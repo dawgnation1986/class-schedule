@@ -1,4 +1,4 @@
-/** 课表截图导入: 选图 → OCR → 人工校正 → 写入课表 */
+/** 课表导入: 图片识别 / JSON / TXT / CSV → 人工校正 → 写入外部课表 */
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,7 +17,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
+import { GlassSurface } from '@/components/glass-surface';
 import { SuperGlassPill } from '@/components/super-glass';
 import { Colors, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -27,6 +27,7 @@ import { beijingNow } from '@/lib/timetable';
 import { weekKeyOf, saveTimetableCache } from '@/lib/settings';
 import { scheduleClassReminders } from '@/lib/notifications';
 import { refreshWidgets } from '@/lib/widget';
+import { setScheduleSource } from '@/lib/schedule-source';
 import {
   buildTimetableFromCourses,
   OCR_PERIODS,
@@ -34,15 +35,19 @@ import {
   saveImportedTimetable,
   type OcrCourse,
 } from '@/lib/timetable-ocr';
+import { buildFormatRules, parseTimetableData } from '@/lib/timetable-data';
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 
-export default function TimetableOcrScreen() {
+const RULES = buildFormatRules();
+
+export default function TimetableImportScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
   const pageBg = usePageBackground(colors);
   const router = useRouter();
 
+  const [mode, setMode] = useState<'image' | 'data'>('image');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [dataUri, setDataUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,6 +55,9 @@ export default function TimetableOcrScreen() {
   const [error, setError] = useState<string | null>(null);
   const [via, setVia] = useState('');
   const [courses, setCourses] = useState<OcrCourse[]>([]);
+  const [pasted, setPasted] = useState('');
+  const [dataFile, setDataFile] = useState('');
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   const pickImage = useCallback(async () => {
     try {
@@ -96,6 +104,56 @@ export default function TimetableOcrScreen() {
     }
   }, [busy, dataUri]);
 
+  /** 把解析结果转成可编辑课程 */
+  const applyData = useCallback((text: string, from: string) => {
+    const r = parseTimetableData(text);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    const list: OcrCourse[] = r.courses.map((c, i) => ({
+      id: `data-${Date.now()}-${i}`,
+      name: c.name,
+      location: c.location,
+      teacher: c.teacher,
+      weeks: c.weeks,
+      day: c.day,
+      period: c.period,
+    }));
+    setCourses(list);
+    setError(null);
+    setVia(from);
+    const missing = list.filter((c) => c.day == null || !c.period).length;
+    if (missing > 0) {
+      Alert.alert('导入完成，还需补齐', `有 ${missing} 门课缺少星期或节次，请在下面补全后导入。`);
+    }
+  }, []);
+
+  const pickDataFile = useCallback(async () => {
+    try {
+      const r = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/plain', 'text/csv', 'text/comma-separated-values', '*/*'],
+        copyToCacheDirectory: true,
+      });
+      if (r.canceled) return;
+      const asset = r.assets?.[0];
+      if (!asset) return;
+      const name = asset.name ?? '课表数据';
+      if (/\.(xlsx|xls|pptx|ppt|png|jpe?g|webp)$/i.test(name)) {
+        setError('Excel / PPT / 图片请分别用「Excel 课程清单」或「图片识别」导入；这里支持 JSON、TXT、CSV。');
+        return;
+      }
+      const text = await FileSystem.readAsStringAsync(asset.uri, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      setDataFile(name);
+      setPasted(text.slice(0, 20000));
+      applyData(text, name);
+    } catch {
+      Alert.alert('读取失败', '无法读取这个文件，请确认是 UTF-8 编码的 JSON / TXT / CSV');
+    }
+  }, [applyData]);
+
   const update = useCallback((id: string, patch: Partial<OcrCourse>) => {
     setCourses((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   }, []);
@@ -125,11 +183,13 @@ export default function TimetableOcrScreen() {
       try {
         const tt = buildTimetableFromCourses(list);
         await saveImportedTimetable(tt);
+        // 标记为外部课表: 课表页以后优先展示这份数据
+        setScheduleSource('external');
         // 同步到普通缓存, 桌面小组件也能看到
         await saveTimetableCache(tt, weekKeyOf(beijingNow())).catch(() => {});
         void scheduleClassReminders(tt).catch(() => {});
         void refreshWidgets().catch(() => {});
-        Alert.alert('导入成功', `已导入 ${list.length} 门课程，回到课表页即可查看`, [
+        Alert.alert('导入成功', `已导入 ${list.length} 门课程，已切换为「外置课表」，回到课表页即可查看`, [
           { text: '完成', onPress: () => router.back() },
         ]);
       } finally {
@@ -164,6 +224,26 @@ export default function TimetableOcrScreen() {
     },
   ];
 
+  const tab = (key: 'image' | 'data', label: string, icon: string) => (
+    <Pressable
+      onPress={() => {
+        setMode(key);
+        setError(null);
+      }}
+      style={[
+        styles.modeTab,
+        {
+          borderColor: mode === key ? colors.primary : 'rgba(128,128,128,0.35)',
+          backgroundColor: mode === key ? 'rgba(37,99,235,0.12)' : 'transparent',
+        },
+      ]}>
+      <Ionicons name={icon as never} size={14} color={mode === key ? colors.primary : colors.textSecondary} />
+      <Text style={{ color: mode === key ? colors.primary : colors.text, fontSize: 12.5, fontWeight: '700' }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={['top']}>
       <PageBackdrop />
@@ -173,68 +253,148 @@ export default function TimetableOcrScreen() {
           <Ionicons name="arrow-back" size={22} color={colors.text} />
           <Text style={{ color: colors.text, fontSize: 16 }}>返回</Text>
         </Pressable>
-        <Text style={[styles.title, { color: colors.text }]}>截图导入课表</Text>
+        <Text style={[styles.title, { color: colors.text }]}>导入外部课表</Text>
         <View style={styles.backBtn} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
           <GlassSurface radius={14} />
-          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>怎么用</Text>
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>选择导入方式</Text>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            1. 选择一张课表截图（教务系统、班级群里的都行）{'\n'}
-            2. 点「识别」自动拆出课程、教室、星期和节次{'\n'}
-            3. 识别不准的地方直接改，再点「导入课表」
+            导入后会切换为「外置课表」；课表页点「刷新」可切回教务系统课表。
           </Text>
-          <Text style={[styles.hint, { color: colors.textSecondary, marginTop: 6 }]}>
-            识别在云端完成，图片会上传到 OCR 服务。主站登录页的 OCR 设置里填了百度 AK/SK 会更准、更快。
-          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+            {tab('image', '图片识别', 'scan-outline')}
+            {tab('data', '数据文件 / 粘贴', 'document-attach-outline')}
+          </View>
         </View>
+
+        {mode === 'image' ? (
+          <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+            <GlassSurface radius={14} />
+            {imageUri ? (
+              <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="contain" />
+            ) : (
+              <Pressable
+                onPress={pickImage}
+                style={[styles.pickBox, { borderColor: 'rgba(128,128,128,0.35)' }]}>
+                <Ionicons name="image-outline" size={34} color={colors.textSecondary} />
+                <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 8 }}>点这里选择课表图片</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>支持相册 / 文件里的 png、jpg</Text>
+              </Pressable>
+            )}
+
+            <View style={styles.btnRow}>
+              <Pressable onPress={pickImage} style={[styles.btn, { backgroundColor: 'rgba(128,128,128,0.12)' }]}>
+                <Ionicons name="images-outline" size={15} color={colors.text} />
+                <Text style={{ color: colors.text, fontSize: 13 }}>{imageUri ? '换一张' : '选择图片'}</Text>
+              </Pressable>
+              <Pressable
+                onPress={recognize}
+                disabled={!dataUri || busy}
+                style={[styles.btn, { backgroundColor: colors.primary, opacity: !dataUri || busy ? 0.5 : 1 }]}>
+                {busy ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Ionicons name="scan-outline" size={15} color="#fff" />
+                )}
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>
+                  {busy ? '识别中…' : '识别文字'}
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={[styles.hint, { color: colors.textSecondary, marginTop: 8 }]}>
+              识别在云端完成，图片会上传到 OCR 服务；主站登录页的 OCR 设置里填了百度 AK/SK 会更准。
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+            <GlassSurface radius={14} />
+            <Pressable
+              onPress={() => void pickDataFile()}
+              style={[styles.pickBox, { borderColor: 'rgba(128,128,128,0.35)', height: 118 }]}>
+              <Ionicons name="document-attach-outline" size={30} color={colors.textSecondary} />
+              <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 8 }}>
+                {dataFile || '选择 JSON / TXT / CSV 文件'}
+              </Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
+                也可以把内容粘贴到下面
+              </Text>
+            </Pressable>
+
+            <TextInput
+              value={pasted}
+              onChangeText={setPasted}
+              multiline
+              placeholder={'粘贴课表数据，例如：\n周一,1-2,高等数学,张三,1-201,1-18周'}
+              placeholderTextColor={colors.textSecondary}
+              style={[
+                styles.pasteBox,
+                {
+                  color: colors.text,
+                  borderColor: 'rgba(128,128,128,0.35)',
+                  backgroundColor: 'rgba(128,128,128,0.06)',
+                },
+              ]}
+            />
+
+            <View style={styles.btnRow}>
+              <Pressable
+                onPress={() => {
+                  setPasted('');
+                  setDataFile('');
+                  setError(null);
+                }}
+                style={[styles.btn, { backgroundColor: 'rgba(128,128,128,0.12)' }]}>
+                <Ionicons name="trash-outline" size={15} color={colors.text} />
+                <Text style={{ color: colors.text, fontSize: 13 }}>清空</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => applyData(pasted, '粘贴内容')}
+                disabled={!pasted.trim()}
+                style={[styles.btn, { backgroundColor: colors.primary, opacity: pasted.trim() ? 1 : 0.5 }]}>
+                <Ionicons name="checkmark-circle-outline" size={15} color="#fff" />
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>解析数据</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {!!error && (
+          <View style={[styles.card, { backgroundColor: 'rgba(239,68,68,0.10)' }]}>
+            <Text style={{ color: '#ef4444', fontSize: 12.5, lineHeight: 18 }}>{error}</Text>
+          </View>
+        )}
+
+        {!error && !!via && courses.length > 0 && (
+          <Text style={[styles.via, { color: colors.textSecondary }]}>已从 {via} 读取，请核对下面的结果</Text>
+        )}
 
         <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
           <GlassSurface radius={14} />
-          {imageUri ? (
-            <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="contain" />
-          ) : (
-            <Pressable
-              onPress={pickImage}
-              style={[styles.pickBox, { borderColor: 'rgba(128,128,128,0.35)' }]}>
-              <Ionicons name="image-outline" size={34} color={colors.textSecondary} />
-              <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 8 }}>点这里选择课表图片</Text>
-              <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>支持相册 / 文件里的 png、jpg</Text>
-            </Pressable>
-          )}
-
-          <View style={styles.btnRow}>
-            <Pressable
-              onPress={pickImage}
-              style={[styles.btn, { backgroundColor: 'rgba(128,128,128,0.12)' }]}>
-              <Ionicons name="images-outline" size={15} color={colors.text} />
-              <Text style={{ color: colors.text, fontSize: 13 }}>{imageUri ? '换一张' : '选择图片'}</Text>
-            </Pressable>
-            <Pressable
-              onPress={recognize}
-              disabled={!dataUri || busy}
-              style={[
-                styles.btn,
-                { backgroundColor: colors.primary, opacity: !dataUri || busy ? 0.5 : 1 },
-              ]}>
-              {busy ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Ionicons name="scan-outline" size={15} color="#fff" />
-              )}
-              <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>
-                {busy ? '识别中…' : '识别文字'}
-              </Text>
-            </Pressable>
-          </View>
-
-          {!!error && <Text style={styles.error}>{error}</Text>}
-          {!error && !!via && courses.length > 0 && (
-            <Text style={[styles.via, { color: colors.textSecondary }]}>
-              已通过 {via} 识别，请核对下面的结果
-            </Text>
+          <Pressable onPress={() => setRulesOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="help-circle-outline" size={17} color={colors.primary} />
+            <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', flex: 1 }}>数据格式规则</Text>
+            <Text style={{ color: colors.primary, fontSize: 12 }}>{rulesOpen ? '收起 ▲' : '展开 ▼'}</Text>
+          </Pressable>
+          {rulesOpen && (
+            <View style={{ marginTop: 8, gap: 10 }}>
+              {RULES.map((rule) => (
+                <View key={rule.title}>
+                  <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>{rule.title}</Text>
+                  <View style={{ backgroundColor: 'rgba(128,128,128,0.08)', borderRadius: 8, padding: 8, marginTop: 4 }}>
+                    {rule.lines.map((line) => (
+                      <Text
+                        key={line}
+                        style={{ color: colors.textSecondary, fontSize: 10.5, lineHeight: 16, fontFamily: 'monospace' }}>
+                        {line}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </View>
           )}
         </View>
 
@@ -311,7 +471,11 @@ export default function TimetableOcrScreen() {
                   ))}
                 </View>
                 {(c.day == null || !c.period || !c.name.trim()) && (
-                  <Text style={styles.missing}>还差：{!c.name.trim() ? '课程名 ' : ''}{c.day == null ? '星期 ' : ''}{!c.period ? '节次' : ''}</Text>
+                  <Text style={styles.missing}>
+                    还差：{!c.name.trim() ? '课程名 ' : ''}
+                    {c.day == null ? '星期 ' : ''}
+                    {!c.period ? '节次' : ''}
+                  </Text>
                 )}
               </View>
             ))}
@@ -332,7 +496,7 @@ export default function TimetableOcrScreen() {
               </Text>
             </Pressable>
             <Text style={[styles.note, { color: colors.textSecondary }]}>
-              导入后课表页会显示这份课表；点课表页的「刷新」可恢复联网课表。
+              导入后会切换为「外置课表」；在我的 → 课表里可以切回内置课表。
             </Text>
           </>
         )}
@@ -355,6 +519,16 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.three, gap: 12, paddingBottom: 48 },
   card: { borderRadius: 14, padding: 14 },
   hint: { fontSize: 11.5, lineHeight: 18, marginTop: 6 },
+  modeTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 9,
+  },
   preview: { width: '100%', height: 200, borderRadius: 10, backgroundColor: 'rgba(128,128,128,0.10)' },
   pickBox: {
     width: '100%',
@@ -364,6 +538,17 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pasteBox: {
+    minHeight: 110,
+    maxHeight: 200,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 10,
+    fontSize: 11.5,
+    lineHeight: 17,
+    textAlignVertical: 'top',
   },
   btnRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
   btn: {
@@ -375,8 +560,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 10,
   },
-  error: { color: '#ef4444', fontSize: 12, lineHeight: 17, marginTop: 10 },
-  via: { fontSize: 11, marginTop: 10 },
+  via: { fontSize: 11, textAlign: 'center' },
   resultHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -384,10 +568,25 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   courseCard: { borderRadius: 14, padding: 12, gap: 8 },
-  nameInput: { flex: 1, borderWidth: 1, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14.5, fontWeight: '700' },
+  nameInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14.5,
+    fontWeight: '700',
+  },
   delBtn: { padding: 6 },
   inputRow: { flexDirection: 'row', gap: 8 },
-  smallInput: { flex: 1, borderWidth: 1, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 7, fontSize: 12.5 },
+  smallInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    fontSize: 12.5,
+  },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   missing: { color: '#d97706', fontSize: 10.5 },

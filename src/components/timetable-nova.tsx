@@ -20,8 +20,8 @@ import { loadSettings, loadTimetableCache, saveTimetableCache, saveTimetableUI, 
 import { refreshWidgets } from '@/lib/widget';
 import { getPeriodTimes, subscribeTimes } from '@/lib/schedule-times';
 import { scheduleClassReminders } from '@/lib/notifications';
-import { confirmTimetableExport } from '@/lib/calendar-export';
 import { clearImportedTimetable, loadImportedTimetable } from '@/lib/timetable-ocr';
+import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
 import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
 
@@ -73,26 +73,29 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
   const [now, setNow] = useState(() => beijingNow());
   const [selected, setSelected] = useState(() => beijingNow());
   const [periodTimes, setPeriodTimes] = useState(getPeriodTimes());
-  const [calBusy, setCalBusy] = useState(false);
   const [imported, setImported] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => subscribeTimes(() => setPeriodTimes(getPeriodTimes())), []);
 
-  // 打开页面先显示本周的缓存课表(秒开), 后台必定重新拉取最新数据; 截图导入的课表优先
+  // 打开页面先显示本周的缓存课表(秒开), 后台必定重新拉取最新数据; 外置课表优先
   useEffect(() => {
-    void loadImportedTimetable().then((imp) => {
-      if (!imp) return;
-      setImported(true);
-      setTimetable(imp.tt);
-      setLoading(false);
-    });
-    void loadTimetableCache().then((c) => {
+    void (async () => {
+      await primeScheduleSource();
+      if (getScheduleSource() === 'external') {
+        const imp = await loadImportedTimetable();
+        if (imp) {
+          setImported(true);
+          setTimetable(imp.tt);
+          setLoading(false);
+        }
+      }
+      const c = await loadTimetableCache();
       if (c && c.weekKey === weekKeyOf(beijingNow())) {
         setTimetable((cur) => cur ?? c.tt);
         setLoading(false);
       }
-    });
+    })();
   }, []);
 
   useFocusEffect(
@@ -103,14 +106,21 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
         setError(null);
         setNoSettings(false);
         try {
-          // 截图导入的课表优先展示, 点横幅恢复联网课表
-          const imp = await loadImportedTimetable();
-          if (imp) {
+          // 数据源为「外置课表」时只展示导入的课表; 内置课表则忽略导入数据
+          if (getScheduleSource() === 'external') {
+            const imp = await loadImportedTimetable();
+            if (imp) {
+              if (alive) {
+                setImported(true);
+                setTimetable(imp.tt);
+                const s0 = await loadSettings();
+                if (s0) setClassName(s0.bjLabel);
+              }
+              return;
+            }
             if (alive) {
-              setImported(true);
-              setTimetable(imp.tt);
-              const s0 = await loadSettings();
-              if (s0) setClassName(s0.bjLabel);
+              setImported(false);
+              setError('还没有外部课表。去「我的 → 课表与学习 → 导入外部课表」添加，或切回内置课表');
             }
             return;
           }
@@ -145,9 +155,10 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
     }, [selected, reloadKey]),
   );
 
-  /** 退出截图导入, 回到联网课表 */
+  /** 回到内置课表: 清除导入数据并切回联网课表 */
   const exitImported = useCallback(() => {
     void clearImportedTimetable();
+    setScheduleSource('builtin');
     setImported(false);
     setReloadKey((k) => k + 1);
   }, []);
@@ -229,12 +240,11 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
           </Text>
         </View>
         <Pressable
-          disabled={calBusy}
-          onPress={() => confirmTimetableExport(timetable, setCalBusy)}
+          onPress={() => router.push('/timetable-export' as never)}
           style={[styles.headerBtn, glass ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: glassLine } : null, { backgroundColor: glass ? 'transparent' : colors.backgroundElement }]}>
           <GlassSurface radius={10} />
-          <Ionicons name="calendar-outline" size={14} color={colors.text} />
-          <Text style={{ color: colors.text, fontSize: 12 }}>{calBusy ? '导出中…' : '日历'}</Text>
+          <Ionicons name="download-outline" size={14} color={colors.text} />
+          <Text style={{ color: colors.text, fontSize: 12 }}>导出</Text>
         </Pressable>
         <Pressable
           onPress={() => router.push('/timetable-ocr' as never)}
@@ -270,7 +280,7 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
             paddingVertical: 5,
             backgroundColor: 'rgba(245,158,11,0.15)',
           }}>
-          <Text style={{ color: '#d97706', fontSize: 11.5 }}>当前为截图导入课表 · 点此恢复联网课表</Text>
+          <Text style={{ color: '#d97706', fontSize: 11.5 }}>当前为外部课表 · 点此切回内置课表</Text>
         </Pressable>
       )}
 

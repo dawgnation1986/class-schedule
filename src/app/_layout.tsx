@@ -20,6 +20,7 @@ import { primeThemeMode } from '@/lib/theme';
 import { primeUiMode } from '@/lib/ui-mode';
 import { primeSuperGlass } from '@/lib/super-glass';
 import { primeMinimalMode } from '@/lib/minimal-mode';
+import { primeScheduleSource } from '@/lib/schedule-source';
 import { primeThemePreset } from '@/lib/theme-preset';
 import { primeNightGlass } from '@/lib/night-glass';
 import { primeGlassSkin } from '@/lib/glass-skin';
@@ -56,6 +57,7 @@ export default function RootLayout() {
     void primeUiMode();
     void primeSuperGlass();
     void primeMinimalMode();
+    void primeScheduleSource();
     void primeThemePreset();
     void primeNightGlass();
     void primeGlassSkin();
@@ -126,6 +128,7 @@ export default function RootLayout() {
             <Stack.Screen name="todos" />
             <Stack.Screen name="gpa" />
             <Stack.Screen name="timetable-ocr" />
+            <Stack.Screen name="timetable-export" />
             <Stack.Screen name="profile-edit" />
             <Stack.Screen name="cloud-backup" />
             <Stack.Screen name="about-project" />
