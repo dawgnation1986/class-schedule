@@ -396,6 +396,74 @@ export function parseTimetableData(text: string): ParseResult {
   return { ok: true, courses };
 }
 
+/** 生成给 AI 用的格式提示词: 选目标格式, 可带当前课表让它按规则整理 */
+export function buildAiPrompt(
+  format: 'json' | 'csv' | 'txt',
+  opts: { className?: string; courses?: FlatCourse[] } = {},
+): string {
+  const cls = (opts.className ?? '').trim();
+  const lines: string[] = [
+    `你是课表数据整理助手。请把课表信息整理成「学生综合管理平台」App 可直接导入的 ${
+      format === 'json' ? 'JSON' : format === 'csv' ? 'CSV' : 'TXT'
+    } 数据。`,
+    '只输出数据本身（可以放在一个代码块里），不要解释；缺失的信息留空，不要编造。',
+    cls ? `班级：${cls}` : '',
+    '',
+    '格式要求：',
+  ];
+  if (format === 'json') {
+    lines.push(
+      '{',
+      '  "app": "class-schedule-timetable",',
+      '  "version": 1,',
+      '  "courses": [',
+      '    { "name": "高等数学", "day": 1, "period": "1-2",',
+      '      "teacher": "张三", "location": "1-201", "weeks": "1-18周" }',
+      '  ]',
+      '}',
+      '- name 必填；day 用数字 1-7（1=周一，7=周日）',
+      '- period 只能填 1-2 / 3-4 / 中午 / 5-6 / 7-8 / 9-10',
+      '- 同一天同一节有多门课时，写成多条记录',
+      '- teacher / location / weeks 不知道就留空字符串 ""',
+    );
+  } else if (format === 'csv') {
+    lines.push(
+      '星期,节次,课程,教师,教室,周次',
+      '周一,1-2,高等数学,张三,1-201,1-18周',
+      '- 第一行必须是表头，列顺序固定；星期用 周一…周日',
+      '- 节次只能填 1-2 / 3-4 / 中午 / 5-6 / 7-8 / 9-10',
+      '- 每门课一行；单元格内容里如果有逗号，用英文双引号包起来',
+    );
+  } else {
+    lines.push(
+      '周一\t1-2\t高等数学\t张三\t1-201\t1-18周',
+      '- 每行一门课，用 Tab 分隔，顺序固定：星期、节次、课程、教师、教室、周次',
+      '- 节次只能填 1-2 / 3-4 / 中午 / 5-6 / 7-8 / 9-10',
+      '- 没有的信息留空，但 Tab 分隔符要保留',
+    );
+  }
+  lines.push('');
+  if (opts.courses?.length) {
+    lines.push('以下是当前课表，请按上面的格式转换（不要改动课程信息）：');
+    for (const c of opts.courses) {
+      lines.push(
+        `${WEEK_LABELS[c.day]} ${c.period} ${c.name}${c.teacher ? ` ${c.teacher}` : ''}${
+          c.location ? ` ${c.location}` : ''
+        }${c.weeks ? ` ${c.weeks}` : ''}`,
+      );
+    }
+  } else {
+    lines.push(
+      '课表内容（请替换成实际课程，每行：星期 节次 课程 教师 教室 周次，没有的留空）：',
+      '周一 1-2 高等数学 张三 1-201 1-18周',
+      '周二 3-4 ',
+      '（继续补充其他课程）',
+    );
+  }
+  lines.push('', '整理完成后，用户会把结果粘贴到 App 的「导入外部课表」页面导入。');
+  return lines.join('\n');
+}
+
 /** 数据格式规则(导入页展示) */
 export function buildFormatRules(): { title: string; lines: string[] }[] {
   return [

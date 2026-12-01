@@ -449,7 +449,7 @@ export default function ProfileScreen() {
     { title: '倒计时 (四六级/期末考试)', kw: '倒计时 四六级 期末 考试 日期', hint: '课表与学习', icon: 'hourglass-outline' as const, go: () => goSection('schedule') },
     { title: '课表数据设置 (内置课表/外置课表 开关, 课表预览, 云端同步)', kw: '课表 数据 设置 数据源 内置 外置 导入 外部 切换 预览 开关 同步', hint: '独立页面', icon: 'swap-horizontal-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-source' as never); } },
     { title: '课表截图导入 (图片识别课程)', kw: '课表 截图 导入 OCR 识别 图片 相册 扫描 拍照 JSON TXT CSV', hint: '独立页面', icon: 'scan-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-ocr' as never); } },
-    { title: '导出课表 (JSON/Excel/图片/PPT/日历)', kw: '导出 课表 json txt csv excel xlsx 图片 png ppt 日历 ics', hint: '独立页面', icon: 'download-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-export' as never); } },
+    { title: '导出课表 / AI 格式提示词 (JSON/Excel/图片/PPT/日历)', kw: '导出 课表 json txt csv excel xlsx 图片 png ppt 日历 ics ai 提示词 prompt 格式 生成', hint: '独立页面', icon: 'download-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-export' as never); } },
     { title: '每日新闻 (要闻/即时)', kw: '新闻 每日 要闻 即时 资讯 热点 中国新闻网', hint: '独立页面', icon: 'newspaper-outline' as const, go: () => { setSearchOpen(false); router.push('/news' as never); } },
     { title: '宝贝回家 (公益寻亲/防拐)', kw: '公益 宝贝回家 寻亲 寻人 防拐 打拐 报警 DNA 采血 团圆', hint: '独立页面', icon: 'heart-outline' as const, go: () => { setSearchOpen(false); router.push('/welfare' as never); } },
     { title: '备份导出 / 导入 / 保存到手机', kw: '备份 导出 导入 保存 手机 换机 迁移 JSON', hint: '账号与数据', icon: 'save-outline' as const, go: () => goSection('account') },

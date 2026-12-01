@@ -1,11 +1,12 @@
 /** 导出课表: JSON / TXT / CSV / Excel / 图片 / PPT / 系统日历 */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 
 import { GlassSurface } from '@/components/glass-surface';
 import { SuperGlassPill } from '@/components/super-glass';
@@ -16,7 +17,7 @@ import { loadSettings, loadTimetableCache, weekKeyOf } from '@/lib/settings';
 import { beijingNow, type Timetable } from '@/lib/timetable';
 import { loadImportedTimetable } from '@/lib/timetable-ocr';
 import { getScheduleSource } from '@/lib/schedule-source';
-import { fmtDateOnly, WEEK_LABELS } from '@/lib/timetable-data';
+import { buildAiPrompt, flattenTimetable, fmtDateOnly, WEEK_LABELS } from '@/lib/timetable-data';
 import { exportTimetableAs, type ExportFormat } from '@/lib/timetable-export';
 
 const DAY_COLS = WEEK_LABELS;
@@ -42,6 +43,10 @@ export default function TimetableExportScreen() {
   const [className, setClassName] = useState('');
   const [from, setFrom] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  // 给 AI 的格式提示词: 选格式 + 内容来源(空白模板 / 带上当前课表)
+  const [promptFormat, setPromptFormat] = useState<'json' | 'csv' | 'txt'>('json');
+  const [promptMode, setPromptMode] = useState<'template' | 'current'>('current');
+  const [promptText, setPromptText] = useState('');
   const shotRef = useRef<View>(null);
 
   useEffect(() => {
@@ -115,6 +120,17 @@ export default function TimetableExportScreen() {
     },
     [doExport, shareImage],
   );
+
+  const genPrompt = useCallback(() => {
+    const courses = promptMode === 'current' && tt ? flattenTimetable(tt) : undefined;
+    setPromptText(buildAiPrompt(promptFormat, { className, courses }));
+  }, [promptFormat, promptMode, tt, className]);
+
+  const copyPrompt = useCallback(async () => {
+    if (!promptText) return;
+    await Clipboard.setStringAsync(promptText).catch(() => {});
+    Alert.alert('已复制', '提示词已复制，粘贴到 AI 对话框即可');
+  }, [promptText]);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={['top']}>
@@ -223,6 +239,95 @@ export default function TimetableExportScreen() {
           <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
         </Pressable>
 
+        {/* 格式提示词: 选格式生成给 AI 的提示词, 支持空白模板或带入当前课表 */}
+        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+          <GlassSurface radius={14} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name="sparkles-outline" size={18} color={colors.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>格式提示词（给 AI 用）</Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>
+                选格式生成提示词，粘贴给 AI 按规则整理；也可以带上当前课表让它自动生成
+              </Text>
+            </View>
+          </View>
+
+          <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 10 }}>目标格式</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            {([['json', 'JSON'], ['csv', 'CSV'], ['txt', 'TXT']] as const).map(([k, label]) => {
+              const active = promptFormat === k;
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => setPromptFormat(k)}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor: active ? colors.primary : 'rgba(128,128,128,0.3)',
+                      backgroundColor: active ? 'rgba(37,99,235,0.12)' : 'transparent',
+                    },
+                  ]}>
+                  <Text style={{ color: active ? colors.primary : colors.text, fontSize: 12, fontWeight: '700' }}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 10 }}>内容来源</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            {([['current', '带上当前课表'], ['template', '空白模板（手动填写）']] as const).map(([k, label]) => {
+              const active = promptMode === k;
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => setPromptMode(k)}
+                  disabled={k === 'current' && !tt}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor: active ? colors.primary : 'rgba(128,128,128,0.3)',
+                      backgroundColor: active ? 'rgba(37,99,235,0.12)' : 'transparent',
+                      opacity: k === 'current' && !tt ? 0.45 : 1,
+                    },
+                  ]}>
+                  <Text style={{ color: active ? colors.primary : colors.text, fontSize: 12, fontWeight: '700' }}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Pressable onPress={genPrompt} style={[styles.promptBtn, { backgroundColor: colors.primary }]}>
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>生成提示词</Text>
+          </Pressable>
+
+          {!!promptText && (
+            <>
+              <TextInput
+                multiline
+                editable={false}
+                value={promptText}
+                style={[styles.promptBox, { color: colors.text, backgroundColor: colors.backgroundSelected }]}
+              />
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <Pressable
+                  onPress={() => void copyPrompt()}
+                  style={[styles.chip, { borderColor: colors.primary, backgroundColor: 'rgba(37,99,235,0.12)' }]}>
+                  <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>复制提示词</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setPromptText('')}
+                  style={[styles.chip, { borderColor: 'rgba(128,128,128,0.3)', backgroundColor: 'transparent' }]}>
+                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>收起</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+        </View>
+
         <Text style={{ color: colors.textSecondary, fontSize: 11, lineHeight: 17, textAlign: 'center' }}>
           Excel / PPT 由 App 直接生成，不联网；图片为整周课表长图。{'\n'}
           所有文件都会先存到缓存目录，再交给系统分享面板。
@@ -309,6 +414,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     overflow: 'hidden',
+  },
+  chip: { flex: 1, paddingVertical: 8, borderRadius: 9, borderWidth: 1, alignItems: 'center' },
+  promptBtn: { borderRadius: 10, paddingVertical: 11, alignItems: 'center', marginTop: 12 },
+  promptBox: {
+    borderRadius: 10,
+    padding: 10,
+    minHeight: 170,
+    maxHeight: 260,
+    fontSize: 11.5,
+    lineHeight: 17,
+    textAlignVertical: 'top',
+    marginTop: 10,
   },
   shot: {
     position: 'absolute',
