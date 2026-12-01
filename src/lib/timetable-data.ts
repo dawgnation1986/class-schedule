@@ -417,6 +417,7 @@ export function buildFormatRules(): { title: string; lines: string[] }[] {
         '星期,节次,课程,教师,教室,周次',
         '周一,1-2,高等数学,张三,1-201,1-18周',
         '也支持「开始时间/结束时间」两列，导入时会忽略',
+        'Excel 文件请先「另存为 CSV」再导入',
       ],
     },
     {

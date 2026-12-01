@@ -140,7 +140,7 @@ export default function TimetableImportScreen() {
       if (!asset) return;
       const name = asset.name ?? '课表数据';
       if (/\.(xlsx|xls|pptx|ppt|png|jpe?g|webp)$/i.test(name)) {
-        setError('Excel / PPT / 图片请分别用「Excel 课程清单」或「图片识别」导入；这里支持 JSON、TXT、CSV。');
+        setError('Excel 请先在表格软件里「另存为 CSV」再导入；图片请切到「图片识别」。');
         return;
       }
       const text = await FileSystem.readAsStringAsync(asset.uri, {
