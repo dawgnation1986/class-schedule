@@ -129,6 +129,7 @@ export default function RootLayout() {
             <Stack.Screen name="gpa" />
             <Stack.Screen name="timetable-ocr" />
             <Stack.Screen name="timetable-export" />
+            <Stack.Screen name="timetable-source" />
             <Stack.Screen name="profile-edit" />
             <Stack.Screen name="cloud-backup" />
             <Stack.Screen name="about-project" />

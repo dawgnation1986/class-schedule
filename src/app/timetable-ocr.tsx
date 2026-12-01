@@ -27,7 +27,7 @@ import { beijingNow } from '@/lib/timetable';
 import { weekKeyOf, saveTimetableCache } from '@/lib/settings';
 import { scheduleClassReminders } from '@/lib/notifications';
 import { refreshWidgets } from '@/lib/widget';
-import { setScheduleSource } from '@/lib/schedule-source';
+import { getScheduleSource } from '@/lib/schedule-source';
 import {
   buildTimetableFromCourses,
   OCR_PERIODS,
@@ -183,15 +183,26 @@ export default function TimetableImportScreen() {
       try {
         const tt = buildTimetableFromCourses(list);
         await saveImportedTimetable(tt);
-        // 标记为外部课表: 课表页以后优先展示这份数据
-        setScheduleSource('external');
-        // 同步到普通缓存, 桌面小组件也能看到
-        await saveTimetableCache(tt, weekKeyOf(beijingNow())).catch(() => {});
-        void scheduleClassReminders(tt).catch(() => {});
-        void refreshWidgets().catch(() => {});
-        Alert.alert('导入成功', `已导入 ${list.length} 门课程，已切换为「外置课表」，回到课表页即可查看`, [
-          { text: '完成', onPress: () => router.back() },
-        ]);
+        // 数据源由「课表数据设置」的开关控制, 导入本身不改数据源
+        const external = getScheduleSource() === 'external';
+        if (external) {
+          // 已开启外置课表: 同步到普通缓存, 桌面小组件也能看到
+          await saveTimetableCache(tt, weekKeyOf(beijingNow())).catch(() => {});
+          void scheduleClassReminders(tt).catch(() => {});
+          void refreshWidgets().catch(() => {});
+        }
+        Alert.alert(
+          '导入成功',
+          external
+            ? `已保存 ${list.length} 门课程，外置课表已更新`
+            : `已保存 ${list.length} 门课程。到「课表数据设置」打开外置课表开关即可使用`,
+          external
+            ? [{ text: '完成', onPress: () => router.back() }]
+            : [
+                { text: '留在这里', style: 'cancel' },
+                { text: '去开启', onPress: () => router.replace('/timetable-source' as never) },
+              ],
+        );
       } finally {
         setImporting(false);
       }
