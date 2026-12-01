@@ -7,6 +7,7 @@
 import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 
 import { getMirrors, testAllMirrors, type Mirror } from './gh-mirrors';
@@ -108,6 +109,37 @@ export type DlEvent =
 
 export function fmtSize(n: number): string {
   return n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.round(n / 1024)}KB`;
+}
+
+/** 秒 → 「1分23秒」, 用于下载剩余时间/耗时 */
+export function fmtDuration(sec: number): string {
+  if (!Number.isFinite(sec) || sec <= 0) return '0秒';
+  const s = Math.round(sec);
+  if (s < 60) return `${s}秒`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r ? `${m}分${r}秒` : `${m}分`;
+}
+
+const SKIP_VERSION_KEY = 'update.skip.version.v1';
+
+/** 用户点过「忽略此版本」的版本号; 启动弹窗遇到它就不再提示 */
+export async function getSkippedVersion(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(SKIP_VERSION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** 忽略/恢复某个版本(null 表示恢复提醒) */
+export async function setSkippedVersion(v: string | null): Promise<void> {
+  try {
+    if (v) await AsyncStorage.setItem(SKIP_VERSION_KEY, v);
+    else await AsyncStorage.removeItem(SKIP_VERSION_KEY);
+  } catch {
+    // 存不下不影响更新本身
+  }
 }
 
 const APK_PATH = `${FileSystem.cacheDirectory}update.apk`;

@@ -1,13 +1,14 @@
-﻿/** 启动自动检查更新: 每次进入 App 静默查询 GitHub Releases, 发现新版本弹窗提示(下载/取消) */
+/** 启动自动检查更新: 静默查询 GitHub Releases, 有新版本时弹窗提示(下载/忽略) */
 import { useEffect, useState, type ElementType } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { NightCard, NightPrimaryButton } from '@/components/night-kit';
+import { NightCard } from '@/components/night-kit';
 import { AcrylicPanel, MaskBlur } from '@/components/glass-surface';
 import { ApkDownload } from '@/components/download-view';
-import { checkUpdate, type UpdateInfo } from '@/lib/updates';
+import { checkUpdate, fmtSize, getSkippedVersion, setSkippedVersion, type UpdateInfo } from '@/lib/updates';
 
 export function UpdatePrompt() {
   const colors = useTheme(); // 墨夜模式下返回深色配色
@@ -23,8 +24,11 @@ export function UpdatePrompt() {
     let alive = true;
     // 稍等启动动画结束再检查, 避免弹窗抢在首帧前弹出
     const t = setTimeout(() => {
-      void checkUpdate().then((r) => {
-        if (alive && r?.hasUpdate) setInfo(r);
+      void checkUpdate().then(async (r) => {
+        if (!alive || !r?.hasUpdate) return;
+        // 用户点过「忽略此版本」就不再打扰
+        if ((await getSkippedVersion()) === r.latest) return;
+        if (alive) setInfo(r);
       });
     }, 2000);
     return () => {
@@ -33,7 +37,20 @@ export function UpdatePrompt() {
     };
   }, []);
 
+  const skip = () => {
+    if (!info) return;
+    void setSkippedVersion(info.latest);
+    setDownloading(false);
+    setInfo(null);
+  };
+
   if (!info) return null;
+
+  const dateText = info.publishedAt ? new Date(info.publishedAt) : null;
+  const dateLabel =
+    dateText && !Number.isNaN(dateText.getTime())
+      ? `${dateText.getMonth() + 1}月${dateText.getDate()}日发布`
+      : '';
 
   return (
     <Modal
@@ -47,55 +64,67 @@ export function UpdatePrompt() {
       <View style={styles.mask}>
         <MaskBlur intensity={30} />
         <BoxWrap
-          {...(night ? {} : { radius: 14 })}
+          {...(night ? {} : { radius: 20 })}
           style={[styles.box, !night && !glass && { backgroundColor: colors.background }]}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            发现{info.prerelease ? '体验版' : '新版本'} v{info.latest}
-          </Text>
-          <Text style={[styles.sub, { color: colors.textSecondary }]}>当前版本 v{info.current}</Text>
-          {!!info.notes && (
-            <ScrollView style={styles.notesBox} nestedScrollEnabled>
-              <Text
-                style={[
-                  styles.notes,
-                  {
-                    color: colors.textSecondary,
-                    backgroundColor: glass ? 'rgba(255,255,255,0.45)' : colors.backgroundElement,
-                  },
-                ]}>
-                {info.notes.trim()}
+          {/* 顶部标题区: 图标 + 版本号 + 关闭 */}
+          <View style={[styles.header, { backgroundColor: glass ? 'rgba(255,255,255,0.35)' : `${colors.primary}14` }]}>
+            <View style={[styles.iconWrap, { backgroundColor: colors.primary }]}>
+              <Ionicons name="rocket-outline" size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.title, { color: colors.text }]}>
+                {info.prerelease ? '发现体验版' : '发现新版本'}
               </Text>
-            </ScrollView>
-          )}
-          {downloading ? (
-            <ApkDownload info={info} colors={colors} />
-          ) : (
-            <View style={styles.btnRow}>
-              <Pressable
-                onPress={() => setInfo(null)}
-                style={[
-                  styles.btn,
-                  glass
-                    ? { backgroundColor: 'rgba(255,255,255,0.60)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)' }
-                    : { backgroundColor: colors.backgroundElement },
-                ]}>
-                <Text style={{ color: colors.text, fontSize: 15 }}>关闭</Text>
-              </Pressable>
-              {night ? (
-                <NightPrimaryButton
-                  title="下载更新"
-                  onPress={() => setDownloading(true)}
-                  style={{ flex: 1 }}
-                />
-              ) : (
-                <Pressable
-                  onPress={() => setDownloading(true)}
-                  style={[styles.btn, { backgroundColor: colors.primary }]}>
-                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>下载更新</Text>
-                </Pressable>
+              <Text style={[styles.verText, { color: colors.primary }]}>v{info.latest}</Text>
+            </View>
+            <Pressable
+              hitSlop={10}
+              onPress={() => {
+                setDownloading(false);
+                setInfo(null);
+              }}>
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+
+          <View style={styles.body}>
+            {/* 版本对比 + 体积 + 发布时间 */}
+            <View style={styles.chipRow}>
+              <View style={[styles.chip, { backgroundColor: glass ? 'rgba(255,255,255,0.55)' : colors.backgroundElement }]}>
+                <Text style={{ color: colors.textSecondary, fontSize: 11.5 }}>当前</Text>
+                <Text style={{ color: colors.text, fontSize: 11.5, fontWeight: '700' }}>v{info.current}</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={13} color={colors.textSecondary} />
+              <View style={[styles.chip, { backgroundColor: `${colors.primary}18` }]}>
+                <Text style={{ color: colors.primary, fontSize: 11.5 }}>最新</Text>
+                <Text style={{ color: colors.primary, fontSize: 11.5, fontWeight: '700' }}>v{info.latest}</Text>
+              </View>
+              {!!info.sizeHint && (
+                <View style={[styles.chip, { backgroundColor: glass ? 'rgba(255,255,255,0.55)' : colors.backgroundElement }]}>
+                  <Text style={{ color: colors.textSecondary, fontSize: 11.5 }}>{fmtSize(info.sizeHint)}</Text>
+                </View>
+              )}
+              {!!dateLabel && (
+                <Text style={{ color: colors.textSecondary, fontSize: 11.5, marginLeft: 'auto' }}>{dateLabel}</Text>
               )}
             </View>
-          )}
+
+            {!!info.notes && (
+              <>
+                <Text style={[styles.notesTitle, { color: colors.text }]}>更新内容</Text>
+                <ScrollView
+                  style={[
+                    styles.notesBox,
+                    { backgroundColor: glass ? 'rgba(255,255,255,0.45)' : colors.backgroundElement },
+                  ]}
+                  nestedScrollEnabled>
+                  <Text style={[styles.notes, { color: colors.textSecondary }]}>{info.notes.trim()}</Text>
+                </ScrollView>
+              </>
+            )}
+
+            <ApkDownload info={info} colors={colors} onSkip={skip} />
+          </View>
         </BoxWrap>
       </View>
     </Modal>
@@ -103,12 +132,16 @@ export function UpdatePrompt() {
 }
 
 const styles = StyleSheet.create({
-  mask: { flex: 1, backgroundColor: 'rgba(0,0,0,0.40)', alignItems: 'center', justifyContent: 'center', padding: 28 },
-  box: { width: '100%', maxWidth: 340, borderRadius: 14, padding: 18 },
-  title: { fontSize: 17, fontWeight: '800' },
-  sub: { fontSize: 13, marginTop: 4 },
-  notesBox: { maxHeight: 160, marginTop: 12 },
-  notes: { fontSize: 13, lineHeight: 19, borderRadius: 10, padding: 10 },
-  btnRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  btn: { flex: 1, borderRadius: 12, alignItems: 'center', paddingVertical: 12 },
+  mask: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  box: { width: '100%', maxWidth: 360, borderRadius: 20, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14 },
+  iconWrap: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 12.5, fontWeight: '600', opacity: 0.75 },
+  verText: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3, marginTop: 1 },
+  body: { padding: 16, paddingTop: 12, gap: 10 },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  notesTitle: { fontSize: 12.5, fontWeight: '700', marginTop: 2 },
+  notesBox: { maxHeight: 150, borderRadius: 12 },
+  notes: { fontSize: 12.5, lineHeight: 19, padding: 10 },
 });
