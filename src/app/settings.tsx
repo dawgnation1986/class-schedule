@@ -42,6 +42,7 @@ import { checkUpdate, currentVersion, type UpdateInfo } from '@/lib/updates';
 import { openAutoStartSettings, openBatteryWhitelist } from '@/lib/autostart';
 import { setSuperGlass } from '@/lib/super-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
+import { useMinimalMode } from '@/hooks/use-minimal-mode';
 
 type FieldKey = 'xb' | 'zy' | 'bj';
 
@@ -64,6 +65,8 @@ export default function SettingsScreen() {
     glass ? { borderWidth: 1, borderColor: active ? 'rgba(37,99,235,0.55)' : glassLine } : null;
   const night = uiMode === 'night';
   const superGlass = useSuperGlass();
+  // 极简模式: 隐藏主题预设、界面设置、SuperGlass 等外观入口
+  const minimal = useMinimalMode();
   // 墨夜模式: 卡片容器交给 NightCard 重绘, 去掉原背景/玻璃描边, 保留圆角与内边距
   const CardWrap: ElementType = night ? NightCard : View;
   const cardStyle = (base: ViewStyle): StyleProp<ViewStyle> =>
@@ -271,13 +274,14 @@ export default function SettingsScreen() {
           </Pressable>
         )}
 
-        {/* 主题预设: 自定义/纯白/纯黑/墨夜/护眼米黄/淡雅蓝 (含主题导出/导入) */}
-        <ThemePresetPicker />
+        {/* 主题预设: 自定义/纯白/纯黑/墨夜/护眼米黄/淡雅蓝 (含主题导出/导入); 极简模式隐藏 */}
+        {!minimal && <ThemePresetPicker />}
 
-        {/* 界面设置: 原版界面 / 墨夜主题(水滴动效切换, 立即生效) — "自定义"档微调用 */}
-        <UiModePicker />
+        {/* 界面设置: 原版界面 / 墨夜主题(水滴动效切换, 立即生效) — "自定义"档微调用; 极简模式隐藏 */}
+        {!minimal && <UiModePicker />}
 
-        {/* SuperGlass: 全站原生液态玻璃材质开关(依赖 expo-android-glass-view) */}
+        {/* SuperGlass: 全站原生液态玻璃材质开关(依赖 expo-android-glass-view); 极简模式隐藏 */}
+        {!minimal && (
         <CardWrap style={cardStyle(styles.guideCard)}>
           <GlassSurface radius={12} />
           <Pressable
@@ -305,6 +309,7 @@ export default function SettingsScreen() {
             </View>
           </Pressable>
         </CardWrap>
+        )}
 
         {/* 自启动与后台: Android 没有统一的"自启动权限", 只能把用户送到系统白名单页面 */}
         <CardWrap style={cardStyle(styles.guideCard)}>

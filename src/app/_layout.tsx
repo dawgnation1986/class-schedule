@@ -19,6 +19,7 @@ import { primeScheduleTimes } from '@/lib/schedule-times';
 import { primeThemeMode } from '@/lib/theme';
 import { primeUiMode } from '@/lib/ui-mode';
 import { primeSuperGlass } from '@/lib/super-glass';
+import { primeMinimalMode } from '@/lib/minimal-mode';
 import { primeThemePreset } from '@/lib/theme-preset';
 import { primeNightGlass } from '@/lib/night-glass';
 import { primeGlassSkin } from '@/lib/glass-skin';
@@ -54,6 +55,7 @@ export default function RootLayout() {
     void primeThemeMode();
     void primeUiMode();
     void primeSuperGlass();
+    void primeMinimalMode();
     void primeThemePreset();
     void primeNightGlass();
     void primeGlassSkin();

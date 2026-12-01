@@ -85,6 +85,8 @@ import { adoptCustomForBackground } from '@/lib/theme-preset';
 import { UiModePicker } from '@/components/ui-mode-picker';
 import { setSuperGlass } from '@/lib/super-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
+import { setMinimalMode } from '@/lib/minimal-mode';
+import { useMinimalMode } from '@/hooks/use-minimal-mode';
 import { OnboardingModal } from '@/components/onboarding';
 import { TourTarget, registerTourScroller, registerTourResetter, startCoachTour } from '@/components/tour';
 import { AgreementModal } from '@/components/agreement';
@@ -303,6 +305,8 @@ export default function ProfileScreen() {
   // 控件全透明模式: 设了背景图且开启开关 → 按钮/卡片/输入框只留文字 + 1px 外轮廓
   const glass = !!bgSetting.ctrl;
   const superGlass = useSuperGlass();
+  // 极简模式: 隐藏外观与个性化、云备份、赞助等非必要入口
+  const minimal = useMinimalMode();
   const glassLine = scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
   const glassBorder = (active = false) =>
     glass ? { borderWidth: 1, borderColor: active ? 'rgba(37,99,235,0.55)' : glassLine } : null;
@@ -458,6 +462,15 @@ export default function ProfileScreen() {
     { title: '检查更新 / 镜像设置 / 当前版本', kw: '检查 更新 版本 镜像 下载 升级', hint: '关于与支持', icon: 'download-outline' as const, go: () => setSection('update') },
     { title: '开发者选项 (登录修复/调试)', kw: '开发者 选项 调试 登录 修复', hint: '关于与支持', icon: 'terminal-outline' as const, go: () => { goSection('about'); router.push('/dev' as never); } },
   ];
+  // 极简模式: 被隐藏的入口不参与搜索(外观与个性化 / 云端备份 / 赞助打赏)
+  const searchItems = minimal
+    ? SEARCH_ITEMS.filter(
+        (it) =>
+          it.hint !== '外观与个性化' &&
+          !it.title.includes('云端备份') &&
+          !it.title.includes('支持开发者'),
+      )
+    : SEARCH_ITEMS;
   useEffect(() => {
     registerTourScroller('/profile', scrollRef.current);
     // 引导开始时回到根视图, 否则分组/个人卡片的目标藏在二级页里找不到
@@ -707,7 +720,7 @@ export default function ProfileScreen() {
           </View>
           {q.trim() !== '' && (
             <View style={{ marginTop: 8, gap: 6 }}>
-              {SEARCH_ITEMS.filter((it) => {
+              {searchItems.filter((it) => {
                 const s = q.trim().toLowerCase();
                 return (it.title + ' ' + it.kw).toLowerCase().includes(s) || it.title.includes(q.trim());
               }).map((it) => (
@@ -730,7 +743,7 @@ export default function ProfileScreen() {
                   <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
                 </Pressable>
               ))}
-              {SEARCH_ITEMS.filter((it) => {
+              {searchItems.filter((it) => {
                 const s = q.trim().toLowerCase();
                 return (it.title + ' ' + it.kw).toLowerCase().includes(s) || it.title.includes(q.trim());
               }).length === 0 && (
@@ -789,6 +802,47 @@ export default function ProfileScreen() {
             </Pressable>
             </TourTarget>
 
+            {/* 极简模式: 开关本身始终可见(不随开启而隐藏) */}
+            <CardWrap style={cardStyle([styles.section, styles.subCard])}>
+              <Pressable
+                onPress={() => setMinimalMode(!minimal)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 9,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: '#0ea5e9',
+                  }}>
+                  <Ionicons name="leaf" size={17} color="#fff" />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.secTitle, { color: colors.text }]}>极简模式</Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                    只保留课表、通知、作息、导出课表与设置，隐藏外观、主题、云备份等入口
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 11,
+                    backgroundColor: minimal ? '#2563EB' : 'rgba(120,120,128,0.20)',
+                  }}>
+                  <Text
+                    style={{
+                      color: minimal ? '#fff' : colors.textSecondary,
+                      fontSize: 12,
+                      fontWeight: '700',
+                    }}>
+                    {minimal ? '开' : '关'}
+                  </Text>
+                </View>
+              </Pressable>
+            </CardWrap>
+
             {renderGroup('课表与学习', [
               { title: '我的课表', sub: `当前班级：${classLabel ?? '未设置'}`, icon: 'school-outline', onPress: () => router.push('/settings' as never) },
               { title: '课表截图导入', icon: 'scan-outline', onPress: () => router.push('/timetable-ocr' as never) },
@@ -809,7 +863,8 @@ export default function ProfileScreen() {
               { title: '通知渠道', icon: 'notifications-circle-outline', onPress: () => setSection('notify'), tourId: 'pf.notifych' },
             ], 'pf.notify')}
 
-            {renderGroup('外观与个性化', [
+            {/* 极简模式: 隐藏「外观与个性化」整块入口 */}
+            {!minimal && renderGroup('外观与个性化', [
               { title: '主题预设', icon: 'color-palette-outline', onPress: () => setSection('appearance') },
               { title: '界面风格', icon: 'contrast-outline', onPress: () => setSection('appearance') },
               { title: '背景与透明控件', sub: `控件透明：${bg.ctrl ? '开' : '关'}`, icon: 'image-outline', onPress: () => setSection('appearance'), tourId: 'pf.bg' },
@@ -827,7 +882,10 @@ export default function ProfileScreen() {
               { title: '公告', icon: 'megaphone-outline', onPress: () => router.push('/notices' as never) },
               { title: '功能教程（图文）', icon: 'book-outline', onPress: () => setIntroOpen(true) },
               { title: '新手引导（步骤）', icon: 'compass-outline', onPress: () => startCoachTour() },
-              { title: '支持开发者', icon: 'heart-outline', onPress: () => router.push('/sponsor' as never) },
+              // 极简模式: 隐藏赞助/打赏入口
+              ...(minimal
+                ? []
+                : [{ title: '支持开发者', icon: 'heart-outline' as const, onPress: () => router.push('/sponsor' as never) }]),
               { title: '关于与协议', icon: 'information-circle-outline', onPress: () => setSection('about') },
             ], 'pf.about')}
 
@@ -837,7 +895,9 @@ export default function ProfileScreen() {
               { title: '关于本项目', sub: 'GitHub 主页 · 仓库地址 · 项目信息', icon: 'logo-github', onPress: () => router.push('/about-project' as never) },
             ])}
 
-            {/* 云端备份: 页面最底部独立入口, 未登录也可进入注册 */}
+            {/* 云端备份: 页面最底部独立入口, 未登录也可进入注册(极简模式隐藏) */}
+            {!minimal && (
+            <>
             <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>云端备份</Text>
             <Pressable
               onPress={() => router.push('/cloud-backup' as never)}
@@ -870,6 +930,8 @@ export default function ProfileScreen() {
                 </View>
               </CardWrap>
             </Pressable>
+            </>
+            )}
           </>
         )}
 
@@ -957,8 +1019,8 @@ export default function ProfileScreen() {
         </>
         )}
 
-        {/* 主题预设: 自定义/纯白/纯黑/墨夜/护眼米黄/淡雅蓝 (含主题导出/导入/自定义配色) */}
-        {section === 'appearance' && (
+        {/* 主题预设: 自定义/纯白/纯黑/墨夜/护眼米黄/淡雅蓝 (含主题导出/导入/自定义配色); 极简模式整块隐藏 */}
+        {!minimal && section === 'appearance' && (
         <>
         <ThemePresetPicker />
 
@@ -1504,6 +1566,8 @@ export default function ProfileScreen() {
             <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
           </Pressable>
 
+          {/* 极简模式: 隐藏赞助/打赏入口 */}
+          {!minimal && (
           <Pressable
             onPress={() => router.push('/sponsor' as never)}
             style={[styles.rowBtn, styles.hairline, { borderTopColor: glass ? glassLine : 'rgba(100,116,139,0.18)' }]}>
@@ -1514,6 +1578,7 @@ export default function ProfileScreen() {
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
           </Pressable>
+          )}
 
           <Pressable
             onPress={() => {
