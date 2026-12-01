@@ -199,7 +199,9 @@ export default function CloudBackupScreen() {
     }
     setBusy(true);
     try {
-      const text = await exportBackup(selected);
+      // 头像随备份自动携带(官网会员中心展示用), 即使没勾选也一起打包
+      const keys = selected.includes('user.avatar.v1') ? selected : [...selected, 'user.avatar.v1'];
+      const text = await exportBackup(keys);
       const data = JSON.parse(text) as BackupPayload;
       const name = backupName.trim() || `备份 ${new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
       const list = await cloudUpload(name, data);
@@ -207,7 +209,7 @@ export default function CloudBackupScreen() {
       setBackupName('');
       const s = await getCloudSession();
       if (s) setSession(s);
-      Alert.alert('备份成功', `已上传「${name}」· v${data.appVersion || appVersion}，共 ${selected.length} 项配置`);
+      Alert.alert('备份成功', `已上传「${name}」· v${data.appVersion || appVersion}，共 ${keys.length} 项配置`);
     } catch (e) {
       Alert.alert('备份失败', e instanceof Error ? e.message : '未知错误');
     } finally {
@@ -524,6 +526,9 @@ export default function CloudBackupScreen() {
                     已默认全选全部配置（含主站账号、验证码识别与引导状态）；换机或重装后登录会
                     <Text style={{ color: colors.primary, fontWeight: '700' }}>自动恢复最新备份</Text>
                     {appVersion ? ` · 当前 App 版本 v${appVersion}` : ''}
+                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
+                    头像会自动随备份上传，官网会员中心与网页端会显示 App 里的头像。
                   </Text>
                   <View style={styles.chipWrap}>
                     {sections.map((s) => {
