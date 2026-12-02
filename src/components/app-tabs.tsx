@@ -6,6 +6,7 @@ import { Colors } from '@/constants/theme';
 import { usePageBackground } from '@/lib/background';
 import { saveUiMode } from '@/lib/ui-mode';
 import { useUiMode } from '@/hooks/use-ui-mode';
+import { IS_MINI } from '@/lib/variant';
 import NightTabs from '@/components/night-tabs';
 
 /** 墨夜标签栏运行时出错时自动回退到原版 NativeTabs, 避免整个 App 闪退 */
@@ -33,16 +34,18 @@ function NativeTabsFallback() {
       backgroundColor={usePageBackground(colors)}
       indicatorColor={colors.backgroundElement}
       labelStyle={{ selected: { color: colors.text } }}>
-      <NativeTabs.Trigger name="home" contentStyle={{ backgroundColor: 'transparent' }}>
-        <NativeTabs.Trigger.Label>主站</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" />
-      </NativeTabs.Trigger>
+      {!IS_MINI && (
+        <NativeTabs.Trigger name="home" contentStyle={{ backgroundColor: 'transparent' }}>
+          <NativeTabs.Trigger.Label>主站</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" />
+        </NativeTabs.Trigger>
+      )}
       <NativeTabs.Trigger name="timetable" contentStyle={{ backgroundColor: 'transparent' }}>
         <NativeTabs.Trigger.Label>课表</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/home.png')} renderingMode="template" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile" contentStyle={{ backgroundColor: 'transparent' }}>
-        <NativeTabs.Trigger.Label>我的</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{IS_MINI ? '设置' : '我的'}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/person.png')} renderingMode="template" />
       </NativeTabs.Trigger>
     </NativeTabs>

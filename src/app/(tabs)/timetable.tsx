@@ -51,6 +51,7 @@ import { daysUntil, loadCountdowns, subscribeCountdowns, type Countdown } from '
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
 import { loadCurrentWeekTimetable } from '@/lib/timetable-semester';
 import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
+import { IS_MINI } from '@/lib/variant';
 
 const WEEK_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 const WEEK_COLS = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
@@ -681,12 +682,30 @@ function ClassicScreen() {
     return () => clearTimeout(t);
   }, [loading, timetable, targetPeriod, todayCol, rowMetrics]);
 
-  if (!settings) {
+  // 仅导入外部课表、没有绑定教务班级时也要能看课表, 所以有课表数据就不进空状态
+  if (!settings && !timetable) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }, glassReserve > 0 && { paddingBottom: glassReserve }]} edges={['top']}>
         {/* 墨夜背景: 深空渐变 + 顶部辉光(绝对定位铺满, 原版模式不渲染) */}
         {night && <NightGlowBackground>{null}</NightGlowBackground>}
         <PageBackdrop />
+        {IS_MINI ? (
+          <ScrollView contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
+            <View style={[styles.emptyIcon, { backgroundColor: 'rgba(37,99,235,0.10)' }]}>
+              <Ionicons name="calendar-clear-outline" size={34} color={colors.primary} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>还没有导入课表</Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              按「学期周次」导入课表后，课表页、桌面小组件和上课提醒都会使用它。
+            </Text>
+            <Pressable
+              style={[styles.emptyBtn, glassBorder(), { backgroundColor: glass ? 'rgba(37,99,235,0.15)' : '#2563eb' }]}
+              onPress={() => router.push('/timetable-source' as never)}>
+              <Ionicons name="cloud-upload-outline" size={18} color={glass ? colors.primary : '#fff'} />
+              <Text style={{ color: glass ? colors.primary : '#fff', fontWeight: '800', fontSize: 15 }}>导入课表</Text>
+            </Pressable>
+          </ScrollView>
+        ) : (
         <ScrollView contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
           <View style={[styles.emptyIcon, { backgroundColor: 'rgba(37,99,235,0.10)' }]}>
             <Ionicons name="calendar-clear-outline" size={34} color={colors.primary} />
@@ -747,6 +766,7 @@ function ClassicScreen() {
             </Text>
           </View>
         </ScrollView>
+        )}
       </SafeAreaView>
     );
   }
@@ -760,7 +780,7 @@ function ClassicScreen() {
       <View style={styles.header}>
         <Pressable style={{ flex: 1 }} onPress={() => setDatePickerOpen(true)}>
           <View style={styles.titleRow}>
-            <Text style={[styles.classTitle, { color: colors.text, flexShrink: 1 }]}>{settings.bjLabel}</Text>
+            <Text style={[styles.classTitle, { color: colors.text, flexShrink: 1 }]}>{settings?.bjLabel ?? '我的课表'}</Text>
             <Pressable
               onPress={() => {
                 setWxOpen(true);
@@ -809,6 +829,7 @@ function ClassicScreen() {
                 )}
               </View>
             </Pressable>
+            {!IS_MINI && (
             <Pressable
               onPress={() => router.push('/news' as never)}
               hitSlop={6}
@@ -817,6 +838,7 @@ function ClassicScreen() {
               <Ionicons name="newspaper-outline" size={14} color={colors.primary} />
               <Text style={[styles.weatherText, { color: colors.text }]}>新闻</Text>
             </Pressable>
+            )}
           </View>
           <Text style={[styles.dateText, { color: colors.textSecondary }]}>
             {isToday ? '今天' : '查询日'}：{fmtDate(selectedDate)} {WEEK_NAMES[bjDay]}（点击可选日期）
@@ -870,11 +892,13 @@ function ClassicScreen() {
           </Pressable>
         ))}
         <View style={styles.dayBtnRow}>
+          {!IS_MINI && (
           <Pressable
             onPress={() => router.push('/temp-query')}
             style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement }]}>
             <Text style={{ color: colors.text, fontSize: 13 }}>查其他班级</Text>
           </Pressable>
+          )}
           <Pressable
             disabled={isToday}
             onPress={() => confirmDate(beijingNow())}
@@ -916,6 +940,8 @@ function ClassicScreen() {
             <Ionicons name="expand-outline" size={14} color={colors.text} />
             <Text style={{ color: colors.text, fontSize: 13 }}>全屏周视图</Text>
           </Pressable>
+          {!IS_MINI && (
+          <>
           <View style={{ width: 1, backgroundColor: 'rgba(128,128,128,0.3)' }} />
           <Pressable
             onPress={() => router.push('/todos')}
@@ -929,6 +955,8 @@ function ClassicScreen() {
             <Ionicons name="stats-chart" size={14} color="#f59e0b" />
             <Text style={{ color: '#f59e0b', fontSize: 13 }}>成绩GPA</Text>
           </Pressable>
+          </>
+          )}
           <Pressable
             onPress={() => router.push('/today')}
             style={[styles.dayBtn, { backgroundColor: 'rgba(22,163,74,0.12)' }]}>
@@ -942,12 +970,12 @@ function ClassicScreen() {
       {usingTemp && !imported && settings && (
         <Pressable onPress={exitTemp} style={[styles.tempBanner, { backgroundColor: 'rgba(37,99,235,0.12)' }]}>
           <Text style={{ color: colors.primary, fontSize: 12 }}>
-            临时查看：{settings.bjLabel} · 点击返回我的班级
+            临时查看：{settings?.bjLabel ?? '我的课表'} · 点击返回我的班级
           </Text>
         </Pressable>
       )}
 
-      {imported && (
+      {imported && !IS_MINI && (
         <Pressable onPress={exitImported} style={[styles.tempBanner, { backgroundColor: 'rgba(245,158,11,0.15)' }]}>
           <Text style={{ color: '#d97706', fontSize: 12 }}>
             当前为外部课表 · 点击切回内置课表
@@ -1323,7 +1351,7 @@ function ClassicScreen() {
       {/* 离屏横版周课表(仅用于生成分享长图): 表头节次格固定 46pt 与数据行对齐 */}
       {!loading && timetable && timetable.rows.length > 0 && (
         <View ref={shotRef} collapsable={false} style={[styles.shareSheet, { width: SHARE_W }]}>
-          <Text style={styles.shareTitle}>{settings.bjLabel} · 周课表</Text>
+          <Text style={styles.shareTitle}>{settings?.bjLabel ?? '我的课表'} · 周课表</Text>
           <Text style={styles.shareSub}>
             {fmtDate(selectedDate)} {WEEK_NAMES[bjDay]}
           </Text>

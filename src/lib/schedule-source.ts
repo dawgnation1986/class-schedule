@@ -4,6 +4,7 @@
  * - 随备份/云同步一起恢复(BACKUP_SECTIONS 里注册了 schedule.source.v1)
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { IS_MINI } from './variant';
 
 export type ScheduleSource = 'builtin' | 'external';
 
@@ -32,10 +33,11 @@ export function primeScheduleSource(): Promise<void> {
   if (priming) return priming;
   priming = AsyncStorage.getItem(KEY)
     .then((v) => {
-      source = v === 'external' ? 'external' : 'builtin';
+      // Mini 版没有内置课表可用, 未设置过时默认走外置课表
+      source = v === 'external' ? 'external' : v === 'builtin' ? 'builtin' : IS_MINI ? 'external' : 'builtin';
     })
     .catch(() => {
-      source = 'builtin';
+      source = IS_MINI ? 'external' : 'builtin';
     })
     .finally(() => {
       primed = true;

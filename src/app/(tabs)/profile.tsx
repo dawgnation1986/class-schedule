@@ -99,6 +99,7 @@ import { pinWidget } from '@/lib/widget';
 import { DEFAULT_SITE_URL, getSiteUrl, setSiteUrl, subscribeSiteUrl } from '@/lib/site';
 import { cloudList, getCloudSession, type CloudUser } from '@/lib/cloud';
 import { takePendingProfileSection } from '@/lib/nav-intent';
+import { IS_MINI } from '@/lib/variant';
 
 const PERIOD_ORDER = ['1-2', '3-4', '中午', '5-6', '7-8', '9-10'];
 
@@ -311,6 +312,8 @@ export default function ProfileScreen() {
   const superGlass = useSuperGlass();
   // 极简模式: 隐藏外观与个性化、云备份、赞助等非必要入口
   const minimal = useMinimalMode();
+  // Mini 版: 只保留课表、作息、提醒、备份与更新, 与极简模式叠加生效
+  const mini = IS_MINI;
   // 课表数据源: 内置(教务系统) / 外置(导入)
   const scheduleSource = useScheduleSource();
   const glassLine = scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
@@ -471,20 +474,50 @@ export default function ProfileScreen() {
     { title: '检查更新 / 镜像设置 / 当前版本', kw: '检查 更新 版本 镜像 下载 升级', hint: '关于与支持', icon: 'download-outline' as const, go: () => setSection('update') },
     { title: '开发者选项 (登录修复/调试)', kw: '开发者 选项 调试 登录 修复', hint: '关于与支持', icon: 'terminal-outline' as const, go: () => { goSection('about'); router.push('/dev' as never); } },
   ];
-  // 极简模式: 被隐藏的入口不参与搜索(外观 / 云备份 / 赞助 / 资讯 / 成绩待办)
-  const searchItems = minimal
-    ? SEARCH_ITEMS.filter(
-        (it) =>
-          it.hint !== '外观与个性化' &&
-          !it.title.includes('云端备份') &&
-          !it.title.includes('支持开发者') &&
-          !it.title.includes('每日新闻') &&
-          !it.title.includes('宝贝回家') &&
-          !it.title.includes('倒计时') &&
-          !it.title.includes('图文功能教程') &&
-          !it.title.includes('新手引导'),
-      )
-    : SEARCH_ITEMS;
+  // 极简模式/Mini 版: 被隐藏的入口不参与搜索(外观 / 赞助 / 资讯 / 成绩待办等)
+  const MINI_HIDDEN = [
+    '云端备份', // Mini 保留云备份入口, 这里不隐藏
+  ];
+  void MINI_HIDDEN;
+  const searchItems = SEARCH_ITEMS.filter((it) => {
+    if (minimal) {
+      if (
+        it.hint === '外观与个性化' ||
+        it.title.includes('云端备份') ||
+        it.title.includes('支持开发者') ||
+        it.title.includes('每日新闻') ||
+        it.title.includes('宝贝回家') ||
+        it.title.includes('倒计时') ||
+        it.title.includes('图文功能教程') ||
+        it.title.includes('新手引导')
+      ) {
+        return false;
+      }
+    }
+    if (mini) {
+      if (
+        it.hint === '外观与个性化' ||
+        it.title.includes('主站账号') ||
+        it.title.includes('默认起始页') ||
+        it.title.includes('自动识别验证码') ||
+        it.title.includes('公告') ||
+        it.title.includes('支持开发者') ||
+        it.title.includes('官网接口地址') ||
+        it.title.includes('新手引导') ||
+        it.title.includes('图文功能教程') ||
+        it.title.includes('开发者选项') ||
+        it.title.includes('每日新闻') ||
+        it.title.includes('宝贝回家') ||
+        it.title.includes('学业成绩') ||
+        it.title.includes('待办事项') ||
+        it.title.includes('倒计时') ||
+        it.title.includes('考试提醒')
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
   useEffect(() => {
     registerTourScroller('/profile', scrollRef.current);
     // 引导开始时回到根视图, 否则分组/个人卡片的目标藏在二级页里找不到
@@ -700,7 +733,7 @@ export default function ProfileScreen() {
               <Text style={[styles.headerTitle, { color: colors.text }]}>{SECTION_TITLES[section]}</Text>
             </Pressable>
           ) : (
-            <Text style={[styles.title, { color: colors.text }]}>我的</Text>
+            <Text style={[styles.title, { color: colors.text }]}>{mini ? '设置' : '我的'}</Text>
           )}
           {!section && (
             <Pressable
@@ -771,7 +804,8 @@ export default function ProfileScreen() {
         <Animated.View key={section ?? 'root'} entering={FadeIn.duration(160)}>
         {!section && (
           <>
-            {/* 个人卡片: 头像 / 昵称 / 学号班级 / QQ */}
+            {/* 个人卡片: 头像 / 昵称 / 学号班级 / QQ (Mini 不绑定主站账号, 不显示) */}
+            {!mini && (
             <TourTarget id="pf.card">
               <Pressable
                 onPress={() => router.push('/profile-edit' as never)}
@@ -815,8 +849,10 @@ export default function ProfileScreen() {
               </CardWrap>
             </Pressable>
             </TourTarget>
+            )}
 
             {/* 极简模式: 开关本身始终可见(不随开启而隐藏); 开启后课表回到 Default 界面并跳回主界面 */}
+            {!mini && (
             <CardWrap style={cardStyle([styles.section, styles.subCard])}>
               <Pressable
                 onPress={() => {
@@ -868,9 +904,13 @@ export default function ProfileScreen() {
                 </View>
               </Pressable>
             </CardWrap>
+            )}
 
             {renderGroup('课表与学习', [
-              { title: '我的课表', sub: `当前班级：${classLabel ?? '未设置'}`, icon: 'school-outline', onPress: () => router.push('/settings' as never) },
+              // Mini: 只看外置课表, 首行直接给作息入口(提醒按它计算)
+              ...(mini
+                ? ([{ title: '作息时间表', sub: '上课提醒与倒计时都按这里的时间计算', icon: 'time-outline', onPress: () => setSection('schedule') }] as GroupRow[])
+                : ([{ title: '我的课表', sub: `当前班级：${classLabel ?? '未设置'}`, icon: 'school-outline', onPress: () => router.push('/settings' as never) }] as GroupRow[])),
               {
                 title: '课表数据设置',
                 sub: scheduleSource === 'external' ? '当前：外置课表（导入）' : '当前：内置课表（教务系统）',
@@ -887,8 +927,8 @@ export default function ProfileScreen() {
                 },
               },
               { title: '导出课表', icon: 'download-outline', onPress: () => router.push('/timetable-export' as never) },
-              // 极简模式: 只保留课表/导入导出, 隐藏成绩、待办、倒计时
-              ...(minimal
+              // 极简/Mini: 只保留课表/导入导出, 隐藏成绩、待办、倒计时
+              ...(minimal || mini
                 ? []
                 : ([
                     { title: '学业成绩', icon: 'stats-chart-outline', onPress: () => router.push('/gpa' as never) },
@@ -897,21 +937,24 @@ export default function ProfileScreen() {
                   ] as GroupRow[])),
             ], 'pf.groups')}
 
-            {/* 极简模式: 隐藏「资讯与公益」整组 */}
-            {!minimal && renderGroup('资讯与公益', [
+            {/* 极简模式/Mini: 隐藏「资讯与公益」整组 */}
+            {!minimal && !mini && renderGroup('资讯与公益', [
               { title: '每日新闻', sub: '中国新闻网官方 RSS · 要闻与即时新闻', icon: 'newspaper-outline', onPress: () => router.push('/news' as never) },
               { title: '宝贝回家 · 公益寻亲', sub: '寻亲入口 · 免费采血 · 防拐知识', icon: 'heart-outline', onPress: () => router.push('/welfare' as never) },
             ])}
 
             {renderGroup('提醒与通知', [
               { title: '上课提醒', sub: `提前 ${remind.start} 分钟`, icon: 'notifications-outline', onPress: () => setSection('notify') },
-              { title: '考试提醒', icon: 'pencil-outline', onPress: () => setSection('notify') },
+              // Mini 只保留课表相关提醒, 考试/成绩来自主站账号, 不显示
+              ...(mini
+                ? []
+                : ([{ title: '考试提醒', icon: 'pencil-outline', onPress: () => setSection('notify') }] as GroupRow[])),
               { title: '每日早报', icon: 'sunny-outline', onPress: () => setSection('notify') },
               { title: '通知渠道', icon: 'notifications-circle-outline', onPress: () => setSection('notify'), tourId: 'pf.notifych' },
             ], 'pf.notify')}
 
-            {/* 极简模式: 隐藏「外观与个性化」整块入口 */}
-            {!minimal && renderGroup('外观与个性化', [
+            {/* 极简模式/Mini: 隐藏「外观与个性化」整块入口 */}
+            {!minimal && !mini && renderGroup('外观与个性化', [
               { title: '主题预设', icon: 'color-palette-outline', onPress: () => setSection('appearance') },
               { title: '界面风格', icon: 'contrast-outline', onPress: () => setSection('appearance') },
               { title: '背景与透明控件', sub: `控件透明：${bg.ctrl ? '开' : '关'}`, icon: 'image-outline', onPress: () => setSection('appearance'), tourId: 'pf.bg' },
@@ -919,16 +962,23 @@ export default function ProfileScreen() {
             ], 'pf.theme')}
 
             {renderGroup('账号与数据', [
-              { title: '主站账号', sub: `${username || '未设置学号'} · ${password ? '已保存密码' : '未保存密码'}`, icon: 'person-circle-outline', onPress: () => setSection('account') },
-              { title: '默认起始页', sub: startPage === 'home' ? '打开 App 进入主站' : '打开 App 进入课表', icon: 'home-outline', onPress: () => setSection('account') },
+              // Mini 不绑定主站账号, 只保留备份/导出/云端
+              ...(mini
+                ? []
+                : ([
+                    { title: '主站账号', sub: `${username || '未设置学号'} · ${password ? '已保存密码' : '未保存密码'}`, icon: 'person-circle-outline', onPress: () => setSection('account') },
+                    { title: '默认起始页', sub: startPage === 'home' ? '打开 App 进入主站' : '打开 App 进入课表', icon: 'home-outline', onPress: () => setSection('account') },
+                  ] as GroupRow[])),
               { title: '备份与恢复', icon: 'save-outline', onPress: () => setSection('account') },
               { title: '导出到系统日历', icon: 'calendar-outline', onPress: () => setSection('account') },
             ], 'pf.account')}
 
             {renderGroup('关于与支持', [
-              { title: '公告', icon: 'megaphone-outline', onPress: () => router.push('/notices' as never) },
-              // 极简模式: 隐藏教程/引导/赞助, 只留公告与协议
-              ...(minimal
+              ...(mini
+                ? []
+                : ([{ title: '公告', icon: 'megaphone-outline', onPress: () => router.push('/notices' as never) }] as GroupRow[])),
+              // 极简模式/Mini: 隐藏教程/引导/赞助, 只留协议
+              ...(minimal || mini
                 ? []
                 : ([
                     { title: '功能教程（图文）', icon: 'book-outline', onPress: () => setIntroOpen(true) },
@@ -941,15 +991,15 @@ export default function ProfileScreen() {
             {/* 检查更新 + 关于本项目: 独立分组, 不与「关于与支持」连在一起 */}
             {renderGroup('应用信息', [
               { title: '检查更新', sub: '查看最新版本与更新内容', icon: 'cloud-download-outline', onPress: () => setSection('update') },
-              ...(minimal
+              ...(minimal || mini
                 ? []
                 : ([
                     { title: '关于本项目', sub: 'GitHub 主页 · 仓库地址 · 项目信息', icon: 'logo-github', onPress: () => router.push('/about-project' as never) },
                   ] as GroupRow[])),
             ])}
 
-            {/* 云端备份: 页面最底部独立入口, 未登录也可进入注册(极简模式隐藏) */}
-            {!minimal && (
+            {/* 云端备份: 页面最底部独立入口, 未登录也可进入注册(Mini 保留) */}
+            {(!minimal || mini) && (
             <>
             <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>云端备份</Text>
             <Pressable
@@ -988,8 +1038,8 @@ export default function ProfileScreen() {
           </>
         )}
 
-        {/* 主站账号 (账号与数据) */}
-        {section === 'account' && (
+        {/* 主站账号 (账号与数据), Mini 不绑定主站账号 */}
+        {section === 'account' && !mini && (
         <>
         <CardWrap style={cardStyle(styles.section)}>
           <Text style={[styles.secTitle, { color: colors.text }]}>主站账号</Text>
@@ -1072,8 +1122,8 @@ export default function ProfileScreen() {
         </>
         )}
 
-        {/* 主题预设: 自定义/纯白/纯黑/墨夜/护眼米黄/淡雅蓝 (含主题导出/导入/自定义配色); 极简模式整块隐藏 */}
-        {!minimal && section === 'appearance' && (
+        {/* 主题预设: 自定义/纯白/纯黑/墨夜/护眼米黄/淡雅蓝 (含主题导出/导入/自定义配色); 极简模式/Mini 整块隐藏 */}
+        {!minimal && !mini && section === 'appearance' && (
         <>
         <ThemePresetPicker />
 
@@ -1237,6 +1287,7 @@ export default function ProfileScreen() {
         <CardWrap style={cardStyle(styles.section)}>
           <Text style={[styles.secTitle, { color: colors.text }]}>课表与学习</Text>
 
+          {!mini && (
           <View style={styles.subBlock}>
             <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>班级课表</Text>
             <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 4 }}>
@@ -1248,6 +1299,7 @@ export default function ProfileScreen() {
               <Text style={{ color: colors.text, fontSize: 13 }}>去设置系部 / 专业 / 班级</Text>
             </Pressable>
           </View>
+          )}
 
           <View style={[styles.subBlock, styles.hairline, { borderTopColor: glass ? glassLine : 'rgba(100,116,139,0.18)' }]}>
             <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>桌面小组件</Text>
@@ -1375,6 +1427,7 @@ export default function ProfileScreen() {
             </View>
           </View>
 
+          {!mini && (
           <View style={[styles.subBlock, styles.hairline, { borderTopColor: glass ? glassLine : 'rgba(100,116,139,0.18)' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1, paddingRight: 10 }}>
@@ -1409,6 +1462,7 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
           </View>
+          )}
 
           <View style={[styles.subBlock, styles.hairline, { borderTopColor: glass ? glassLine : 'rgba(100,116,139,0.18)' }]}>
             <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>通知设置</Text>
@@ -1516,8 +1570,8 @@ export default function ProfileScreen() {
         </CardWrap>
         )}
 
-        {/* 倒计时 (极简模式隐藏) */}
-        {!minimal && section === 'schedule' && (
+        {/* 倒计时 (极简模式/Mini 隐藏) */}
+        {!minimal && !mini && section === 'schedule' && (
         <CardWrap style={cardStyle(styles.section)}>
           <Text style={[styles.secTitle, { color: colors.text }]}>倒计时</Text>
           <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
@@ -1629,6 +1683,7 @@ export default function ProfileScreen() {
         <CardWrap style={cardStyle(styles.section)}>
           <Text style={[styles.secTitle, { color: colors.text }]}>通用</Text>
 
+          {!mini && (
           <Pressable onPress={() => router.push('/notices' as never)} style={styles.rowBtn}>
             <Ionicons name="megaphone-outline" size={17} color={colors.primary} />
             <View style={{ flex: 1 }}>
@@ -1637,9 +1692,10 @@ export default function ProfileScreen() {
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
           </Pressable>
+          )}
 
-          {/* 极简模式: 隐藏赞助/打赏入口 */}
-          {!minimal && (
+          {/* 极简模式/Mini: 隐藏赞助/打赏入口 */}
+          {!minimal && !mini && (
           <Pressable
             onPress={() => router.push('/sponsor' as never)}
             style={[styles.rowBtn, styles.hairline, { borderTopColor: glass ? glassLine : 'rgba(100,116,139,0.18)' }]}>
@@ -1652,6 +1708,8 @@ export default function ProfileScreen() {
           </Pressable>
           )}
 
+          {!mini && (
+          <>
           <Pressable
             onPress={() => {
               setSiteInput(siteUrl);
@@ -1700,6 +1758,9 @@ export default function ProfileScreen() {
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
           </Pressable>
+
+          </>
+          )}
 
           <Pressable
             onPress={() => setAgreementOpen(true)}

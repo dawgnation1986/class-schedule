@@ -29,6 +29,7 @@ import { requestClassAccess, resetAccessAndEnsureDirs } from '@/lib/class-folder
 import { writeCacheSnapshot } from '@/lib/cache-snapshot';
 import { checkGradeUpdates, initNotifications, maintainNotifications, primeReminders, refreshTimetableAndRemind } from '@/lib/notifications';
 import { runNotifySelfCheck } from '@/lib/notify-log';
+import { IS_MINI } from '@/lib/variant';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -89,14 +90,14 @@ export default function RootLayout() {
     });
     // 首次启动: 图文教程 → 用户协议(拒绝则退出) → 新手引导
     (async () => {
-      // 协议未同意: 先图文(未看过才弹)再协议
+      // 协议未同意: 先图文(未看过才弹)再协议; Mini 版不展示图文教程
       if (await shouldShowAgreement()) {
-        if (await shouldShowOnboarding()) setFlow('onboarding');
+        if (!IS_MINI && (await shouldShowOnboarding())) setFlow('onboarding');
         else setFlow('agreement');
         return;
       }
-      // 协议已同意的老用户: 未看过交互式引导则触发
-      if (await shouldShowTour()) startCoachTour();
+      // 协议已同意的老用户: 未看过交互式引导则触发 (Mini 版不引导)
+      if (!IS_MINI && (await shouldShowTour())) startCoachTour();
     })();
     // 从系统授权页返回前台时重测权限: 授权立即生效, 无需重启 App
     const sub = AppState.addEventListener('change', (s) => {
@@ -144,12 +145,15 @@ export default function RootLayout() {
           </Stack>
         </BlurTargetView>
         <AnimatedSplashOverlay />
-        <UpdatePrompt />
-        <NoticePrompt />
+        {/* Mini 版不自动弹更新/公告/引导, 检查更新放在设置页手动触发 */}
+        {!IS_MINI && <UpdatePrompt />}
+        {!IS_MINI && <NoticePrompt />}
         {/* 交互式新手引导(全屏遮罩层, 首次启动自动/教程设置手动) */}
-        <CoachTour />
+        {!IS_MINI && <CoachTour />}
         {/* 首次启动: 图文教程 → 用户协议 */}
-        <OnboardingModal visible={flow === 'onboarding'} onClose={() => setFlow('agreement')} />
+        {!IS_MINI && (
+          <OnboardingModal visible={flow === 'onboarding'} onClose={() => setFlow('agreement')} />
+        )}
         <AgreementModal
           visible={flow === 'agreement'}
           mode="gate"

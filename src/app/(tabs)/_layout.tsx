@@ -6,6 +6,7 @@ import { useColorScheme } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import { loadAccount } from '@/lib/account';
+import { IS_MINI } from '@/lib/variant';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -18,6 +19,11 @@ function StartPageGate() {
     ran.current = true;
     (async () => {
       try {
+        // Mini 版没有主站与默认起始页, 固定进课表
+        if (IS_MINI) {
+          router.replace('/timetable');
+          return;
+        }
         const acc = await loadAccount();
         if (acc?.startPage === 'home') router.replace('/home');
         else if (acc?.startPage === 'timetable') router.replace('/timetable');

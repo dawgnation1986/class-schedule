@@ -21,6 +21,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { BackgroundLayer, GlassWallpaper } from '@/lib/background';
 import { useUiMode } from '@/hooks/use-ui-mode';
+import { IS_MINI } from '@/lib/variant';
 
 const { Navigator } = createNativeBottomTabNavigator();
 const Tabs = withLayoutContext(Navigator);
@@ -28,11 +29,14 @@ const Tabs = withLayoutContext(Navigator);
 /** 原生玻璃底栏高度(与库的默认 64dp 胶囊一致) */
 const BAR_H = 64;
 
-const ITEMS = [
+const ALL_ITEMS = [
   { route: '/home', label: '主站', icon: 'compass-outline', active: 'compass' },
   { route: '/timetable', label: '课表', icon: 'calendar-outline', active: 'calendar' },
-  { route: '/profile', label: '我的', icon: 'person-outline', active: 'person' },
+  { route: '/profile', label: IS_MINI ? '设置' : '我的', icon: 'person-outline', active: 'person' },
 ] as const;
+
+/** Mini 版没有主站, 底栏只保留课表与设置 */
+const ITEMS = IS_MINI ? ALL_ITEMS.filter((i) => i.route !== '/home') : ALL_ITEMS;
 
 /** 悬浮玻璃底栏: 原生玻璃胶囊 + 可拖拽水滴 */
 function GlassTabBar() {
@@ -99,14 +103,16 @@ export default function NightTabs() {
           tabBar={glass ? () => null : undefined}
           hapticFeedbackEnabled={true}
           sidebarAdaptable={false}>
-          <Tabs.Screen
-            name="home"
-            options={{
-              title: '主站',
-              sceneStyle: { backgroundColor: 'transparent' },
-              tabBarIcon: () => require('@/assets/images/tabIcons/explore.png'),
-            }}
-          />
+          {!IS_MINI && (
+            <Tabs.Screen
+              name="home"
+              options={{
+                title: '主站',
+                sceneStyle: { backgroundColor: 'transparent' },
+                tabBarIcon: () => require('@/assets/images/tabIcons/explore.png'),
+              }}
+            />
+          )}
           <Tabs.Screen
             name="timetable"
             options={{
@@ -118,7 +124,7 @@ export default function NightTabs() {
           <Tabs.Screen
             name="profile"
             options={{
-              title: '我的',
+              title: IS_MINI ? '设置' : '我的',
               sceneStyle: { backgroundColor: 'transparent' },
               tabBarIcon: () => require('@/assets/images/tabIcons/person.png'),
             }}

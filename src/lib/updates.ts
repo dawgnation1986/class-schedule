@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 
 import { getMirrors, testAllMirrors, type Mirror } from './gh-mirrors';
+import { IS_MINI } from './variant';
 
 const REPO = 'dawgnation1986/class-schedule';
 export { REPO };
@@ -74,7 +75,11 @@ export async function checkUpdate(): Promise<UpdateInfo | null> {
     if (!j?.tag_name) return null;
     const latest = parseTag(j.tag_name);
     const current = currentVersion();
-    const apk = (j.assets ?? []).find((a) => a.name.toLowerCase().endsWith('.apk'));
+    // 同一个 Release 同时挂着完整版与 Mini 的 APK: 完整版跳过 *-mini.apk,
+    // Mini 只认 mini 资产(没找到就退到 Releases 页手动下载, 绝不安装完整版)
+    const apks = (j.assets ?? []).filter((a) => a.name.toLowerCase().endsWith('.apk'));
+    const isMiniAsset = (name: string) => /(^|[-_.])mini([-_.]|$)/i.test(name) || name.toLowerCase().includes('mini');
+    const apk = apks.find((a) => (IS_MINI ? isMiniAsset(a.name) : !isMiniAsset(a.name)));
     return {
       hasUpdate: cmpVersion(latest, current) > 0,
       current,
