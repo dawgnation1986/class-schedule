@@ -2,7 +2,7 @@
     "expo":  {
                  "name":  "课表助手 Mini",
                  "slug":  "class-schedule",
-                 "version": "1.19.46",
+                 "version": "1.19.50",
                  "orientation":  "portrait",
                  "icon":  "./assets/images/student-icon.png",
                  "scheme":  "classschedulemini",
