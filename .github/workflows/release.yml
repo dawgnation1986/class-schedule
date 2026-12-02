@@ -1,6 +1,9 @@
 name: Build & Release (Android APK)
 
 # 触发: 手动运行 (Actions 页面 Run workflow), 或推送 v* 标签 (如 v1.0.1)
+# 同时构建两个 APK:
+#   - 完整版: master 当前提交
+#   - Mini 版: mini 分支 (独立包名 com.classhoke.classschedule.mini, 可与完整版共存)
 on:
   push:
     tags:
@@ -11,8 +14,12 @@ permissions:
   contents: write # 创建 Release / 上传资产
 
 jobs:
-  build:
+  # ---------------- 完整版 ----------------
+  full:
+    name: 完整版 APK
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -60,43 +67,163 @@ jobs:
             --output class-schedule.apk
           ls -la class-schedule.apk
 
-      # 无论 Release 是否创建成功, 都先把 APK 存成 Actions 产物,
-      # 避免 GitHub Releases API 抽风(HTTP 500)时 20 分钟的构建白跑
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: class-schedule-apk
-          path: class-schedule.apk
-          retention-days: 14
-
-      - name: Create GitHub Release and upload APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve release tag
+        id: ver
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME}"
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
-            TAG="v$(node -e "console.log(require('./app.json').expo.version)")"
+            echo "tag=v$(node -e "console.log(require('./app.json').expo.version)")" >> "$GITHUB_OUTPUT"
           fi
-          APK_NAME="class-schedule-${TAG}.apk"
-          mv class-schedule.apk "$APK_NAME"
-          TITLE="课表助手 $TAG"
-          # 更新内容: 优先取标签注释(多行), 没有注释则回退到提交信息
+
+      # Release 说明: 优先取标签注释(多行), 没有注释则回退到提交信息
+      - name: Prepare release notes
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
           UPDATE="$(git tag -l --format='%(contents)' "$TAG" | sed 's/^[[:space:]]*//' | sed '/^$/d' | head -n 40)"
           if [ -z "$UPDATE" ]; then
             UPDATE="$(git log -1 --pretty=%B | sed 's/^[[:space:]]*//' | sed '/^$/d' | head -n 40)"
           fi
-          NOTES=$(cat <<EOF
-          ## 更新内容
+          {
+            echo "## 更新内容"
+            echo
+            echo "$UPDATE"
+            echo
+            echo "---"
+            echo "自动构建于 $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo
+            echo "- \`class-schedule-${TAG}.apk\`：完整版（覆盖安装不会丢失课表设置与本地数据）"
+            echo "- \`class-schedule-mini-${TAG}.apk\`：Mini 版（独立包名，可与完整版共存，只保留课表 / 天气 / 作息 / 上课提醒）"
+          } > release-notes.md
 
-          ${UPDATE}
+      # 无论 Release 是否创建成功, 都先把 APK 存成 Actions 产物
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-full
+          path: |
+            class-schedule.apk
+            release-notes.md
+          retention-days: 14
 
-          ---
-          自动构建于 $(date -u '+%Y-%m-%d %H:%M UTC')
-          - 下载 $APK_NAME 直接安装
-          - 覆盖安装不会丢失课表设置与本地数据
-          EOF
-          )
+  # ---------------- Mini 版 (mini 分支) ----------------
+  mini:
+    name: Mini 版 APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mini
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" \
+            "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+
+      - name: Authenticate with EAS
+        env:
+          EAS_SESSION_JSON: ${{ secrets.EAS_SESSION_JSON }}
+        run: |
+          mkdir -p ~/.expo
+          printf '%s' "$EAS_SESSION_JSON" > ~/.expo/state.json
+          node -e "JSON.parse(require('fs').readFileSync(process.env.HOME+'/.expo/state.json','utf8')); console.log('state.json valid')"
+
+      # 版本号与完整版保持一致: 直接取触发构建的标签版本
+      - name: Sync version from tag
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const raw = fs.readFileSync('app.json', 'utf8').replace(/^\uFEFF/, '');
+            const a = JSON.parse(raw);
+            a.expo.version = process.env.TAG.replace(/^v/, '');
+            fs.writeFileSync('app.json', JSON.stringify(a, null, 2) + '\n');
+            console.log('mini version =', a.expo.version);
+          "
+
+      # Mini 使用独立包名, 无法复用完整版的 EAS 托管签名, 用仓库 secrets 里的本地 keystore 签名
+      - name: Write Mini signing credentials
+        env:
+          MINI_KEYSTORE_BASE64: ${{ secrets.MINI_KEYSTORE_BASE64 }}
+          MINI_KEYSTORE_PASSWORD: ${{ secrets.MINI_KEYSTORE_PASSWORD }}
+          MINI_KEY_ALIAS: ${{ secrets.MINI_KEY_ALIAS }}
+          MINI_KEY_PASSWORD: ${{ secrets.MINI_KEY_PASSWORD }}
+        run: |
+          if [ -z "$MINI_KEYSTORE_BASE64" ]; then
+            echo "::error::缺少 MINI_KEYSTORE_BASE64 / MINI_KEYSTORE_PASSWORD / MINI_KEY_ALIAS / MINI_KEY_PASSWORD 仓库 secrets"
+            exit 1
+          fi
+          mkdir -p credentials
+          printf '%s' "$MINI_KEYSTORE_BASE64" | base64 -d > credentials/mini.jks
+          node -e "
+            const fs = require('fs');
+            fs.writeFileSync('credentials.json', JSON.stringify({
+              android: { keystore: {
+                keystorePath: 'credentials/mini.jks',
+                keystorePassword: process.env.MINI_KEYSTORE_PASSWORD,
+                keyAlias: process.env.MINI_KEY_ALIAS,
+                keyPassword: process.env.MINI_KEY_PASSWORD,
+              } },
+            }, null, 2));
+          "
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: Build Android APK (Mini, EAS local build)
+        run: |
+          npx eas-cli@latest build \
+            --platform android \
+            --profile mini \
+            --local \
+            --non-interactive \
+            --output class-schedule-mini.apk
+          ls -la class-schedule-mini.apk
+
+      - name: Upload Mini APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-mini
+          path: class-schedule-mini.apk
+          retention-days: 14
+
+  # ---------------- 发布 (两个 APK 一起) ----------------
+  release:
+    name: 发布 Release
+    runs-on: ubuntu-latest
+    needs: [full, mini]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub Release and upload APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.full.outputs.tag }}
+        run: |
+          cd dist
+          ls -la
+          APK_NAME="class-schedule-${TAG}.apk"
+          MINI_APK_NAME="class-schedule-mini-${TAG}.apk"
+          mv class-schedule.apk "$APK_NAME"
+          mv class-schedule-mini.apk "$MINI_APK_NAME"
+          TITLE="课表助手 $TAG"
           # 版本号带连字符后缀(如 v1.11.6-pre / v1.12.0-rc.1) → 标记为预发布版本
           PRERELEASE_FLAG=""
           case "$TAG" in
@@ -106,10 +233,10 @@ jobs:
           # APK 已在上一步存为 Actions 产物, 不会丢失
           ok=0
           for i in 1 2 3 4 5; do
-            if gh release create "$TAG" "$APK_NAME" --title "$TITLE" --notes "$NOTES" $PRERELEASE_FLAG; then
+            if gh release create "$TAG" "$APK_NAME" "$MINI_APK_NAME" --title "$TITLE" --notes-file release-notes.md $PRERELEASE_FLAG; then
               ok=1; break
             fi
-            if gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" "$APK_NAME" --clobber; then
+            if gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" "$APK_NAME" "$MINI_APK_NAME" --clobber; then
               ok=1; break
             fi
             echo "创建 Release 失败(第 $i 次), 20 秒后重试..."
