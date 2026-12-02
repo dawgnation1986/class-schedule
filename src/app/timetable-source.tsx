@@ -31,6 +31,8 @@ import {
   generateWeeks,
   loadSemester,
   missingWeeks,
+  removeWeek,
+  saveWeekTimetable,
   setCurrentWeek,
   type SemesterTimetable,
 } from '@/lib/timetable-semester';
@@ -57,6 +59,9 @@ export default function TimetableSourceScreen() {
   const [loaded, setLoaded] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
   const [genText, setGenText] = useState('18');
+  // 批量管理: 勾选多个周次后统一删除/清空
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<number[]>([]);
 
   // 每次回到本页都重新读取, 导入 / 删除后列表与预览立即更新
   useFocusEffect(
@@ -69,6 +74,8 @@ export default function TimetableSourceScreen() {
         setSemester(sem);
         setCache(c);
         setLoaded(true);
+        setSelectMode(false);
+        setSelected([]);
       })();
       return () => {
         alive = false;
@@ -151,6 +158,82 @@ export default function TimetableSourceScreen() {
     },
     [applyRuntime, external],
   );
+
+  /** 删除单周(列表页直接操作, 不用进详情) */
+  const confirmRemoveWeek = useCallback(
+    (week: number) => {
+      Alert.alert(`删除第 ${week} 周`, '这一周已导入的课表会一起删除，确定？', [
+        { text: '取消', style: 'cancel' },
+        {
+          text: '删除',
+          style: 'destructive',
+          onPress: () => {
+            void removeWeek(week).then((s) => {
+              setSemester(s);
+              setSelected((list) => list.filter((n) => n !== week));
+              applyRuntime(s, external);
+            });
+          },
+        },
+      ]);
+    },
+    [applyRuntime, external],
+  );
+
+  const exitSelect = useCallback(() => {
+    setSelectMode(false);
+    setSelected([]);
+  }, []);
+
+  const toggleSelect = useCallback((week: number) => {
+    setSelected((list) => (list.includes(week) ? list.filter((n) => n !== week) : [...list, week]));
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    setSelected((list) => (list.length === weeks.length ? [] : weeks.map((w) => w.week)));
+  }, [weeks]);
+
+  /** 批量清空所选周的课表(保留周次) */
+  const batchClear = useCallback(() => {
+    if (!selected.length) return;
+    Alert.alert(`清空所选 ${selected.length} 周的课表`, '周次会保留，只清空课表内容。', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '清空',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            for (const week of selected) await saveWeekTimetable(week, null);
+            const s = await loadSemester();
+            setSemester(s);
+            exitSelect();
+            applyRuntime(s, external);
+          })();
+        },
+      },
+    ]);
+  }, [applyRuntime, exitSelect, external, selected]);
+
+  /** 批量删除所选周(周次和课表一起删除) */
+  const batchRemove = useCallback(() => {
+    if (!selected.length) return;
+    Alert.alert(`删除所选 ${selected.length} 周`, '周次和已导入的课表都会删除。', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '删除',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            for (const week of selected) await removeWeek(week);
+            const s = await loadSemester();
+            setSemester(s);
+            exitSelect();
+            applyRuntime(s, external);
+          })();
+        },
+      },
+    ]);
+  }, [applyRuntime, exitSelect, external, selected]);
 
   /** 快捷导入: 还没有周次时自动先加第 1 周 */
   const importCurrent = useCallback(async () => {
@@ -275,8 +358,39 @@ export default function TimetableSourceScreen() {
                 点某一周查看或导入；课表页、小组件与提醒使用「当前周」。
               </Text>
             </View>
-            <Text style={{ color: colors.textSecondary, fontSize: 11.5 }}>共 {weeks.length} 周</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={{ color: colors.textSecondary, fontSize: 11.5 }}>共 {weeks.length} 周</Text>
+              {weeks.length > 0 && (
+                <Pressable
+                  onPress={() =>
+                    selectMode ? exitSelect() : (setGenOpen(false), setSelectMode(true))
+                  }
+                  hitSlop={8}>
+                  <Text
+                    style={{
+                      color: selectMode ? colors.textSecondary : colors.primary,
+                      fontSize: 12,
+                      fontWeight: '700',
+                    }}>
+                    {selectMode ? '取消' : '批量'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           </View>
+
+          {selectMode && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 9 }}>
+              <Pressable onPress={toggleSelectAll} hitSlop={8}>
+                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
+                  {selected.length === weeks.length ? '取消全选' : '全选'}
+                </Text>
+              </Pressable>
+              <Text style={{ flex: 1, textAlign: 'right', color: colors.textSecondary, fontSize: 11.5 }}>
+                已选 {selected.length} 周
+              </Text>
+            </View>
+          )}
 
           {weeks.length === 0 ? (
             <View style={{ alignItems: 'center', paddingVertical: 18, gap: 5 }}>
@@ -296,17 +410,38 @@ export default function TimetableSourceScreen() {
             <View style={{ gap: 7, marginTop: 11 }}>
               {weeks.map((w) => {
                 const isCurrent = w.week === currentWeek;
+                const checked = selected.includes(w.week);
                 return (
                   <Pressable
                     key={w.week}
-                    onPress={() => router.push(`/timetable-week?week=${w.week}` as never)}
+                    onPress={() =>
+                      selectMode
+                        ? toggleSelect(w.week)
+                        : router.push(`/timetable-week?week=${w.week}` as never)
+                    }
                     style={[
                       styles.weekRow,
                       {
-                        borderColor: isCurrent ? 'rgba(37,99,235,0.55)' : 'rgba(128,128,128,0.26)',
-                        backgroundColor: isCurrent ? 'rgba(37,99,235,0.09)' : 'transparent',
+                        borderColor: selectMode && checked
+                          ? 'rgba(37,99,235,0.75)'
+                          : isCurrent
+                            ? 'rgba(37,99,235,0.55)'
+                            : 'rgba(128,128,128,0.26)',
+                        backgroundColor:
+                          selectMode && checked
+                            ? 'rgba(37,99,235,0.13)'
+                            : isCurrent
+                              ? 'rgba(37,99,235,0.09)'
+                              : 'transparent',
                       },
                     ]}>
+                    {selectMode && (
+                      <Ionicons
+                        name={checked ? 'checkbox' : 'square-outline'}
+                        size={18}
+                        color={checked ? colors.primary : colors.textSecondary}
+                      />
+                    )}
                     <View
                       style={{
                         minWidth: 62,
@@ -339,23 +474,65 @@ export default function TimetableSourceScreen() {
                         <Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800' }}>当前周</Text>
                       </View>
                     ) : (
+                      !selectMode && (
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            setAsCurrent(w.week);
+                          }}
+                          hitSlop={6}
+                          style={[styles.setBtn, { borderColor: 'rgba(37,99,235,0.5)' }]}>
+                          <Text style={{ color: colors.primary, fontSize: 10.5, fontWeight: '700' }}>设为当前</Text>
+                        </Pressable>
+                      )
+                    )}
+                    {!selectMode && (
                       <Pressable
                         onPress={(e) => {
                           e.stopPropagation();
-                          setAsCurrent(w.week);
+                          confirmRemoveWeek(w.week);
                         }}
-                        hitSlop={6}
-                        style={[styles.setBtn, { borderColor: 'rgba(37,99,235,0.5)' }]}>
-                        <Text style={{ color: colors.primary, fontSize: 10.5, fontWeight: '700' }}>设为当前</Text>
+                        hitSlop={8}
+                        accessibilityLabel={`删除第 ${w.week} 周`}>
+                        <Ionicons name="trash-outline" size={15} color="#ef4444" />
                       </Pressable>
                     )}
-                    <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
+                    {!selectMode && <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />}
                   </Pressable>
                 );
               })}
             </View>
           )}
 
+          {selectMode && (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+              <Pressable
+                onPress={batchClear}
+                disabled={!selected.length}
+                style={[
+                  styles.miniBtn,
+                  { borderColor: 'rgba(234,179,8,0.55)', opacity: selected.length ? 1 : 0.45 },
+                ]}>
+                <Ionicons name="remove-circle-outline" size={14} color="#b45309" />
+                <Text style={{ color: '#b45309', fontSize: 12.5, fontWeight: '700' }}>清空课表</Text>
+              </Pressable>
+              <Pressable
+                onPress={batchRemove}
+                disabled={!selected.length}
+                style={[
+                  styles.miniBtn,
+                  { borderColor: 'rgba(239,68,68,0.55)', opacity: selected.length ? 1 : 0.45 },
+                ]}>
+                <Ionicons name="trash-outline" size={14} color="#ef4444" />
+                <Text style={{ color: '#ef4444', fontSize: 12.5, fontWeight: '700' }}>
+                  删除所选{selected.length ? ` (${selected.length})` : ''}
+                </Text>
+              </Pressable>
+            </View>
+          )}
+
+          {!selectMode && (
+          <>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             <Pressable
               onPress={onAddWeek}
@@ -401,6 +578,8 @@ export default function TimetableSourceScreen() {
           <Text style={{ color: colors.textSecondary, fontSize: 10.5, marginTop: 9, lineHeight: 15 }}>
             按学期生成会补齐第 1…N 周（已导入的周保持不变），适合每周课表不同的大学课表。
           </Text>
+          </>
+          )}
         </GlassCard>
 
         {/* 课表预览: 当前数据源的整周课表 */}
