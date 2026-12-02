@@ -28,6 +28,7 @@ import { weekKeyOf, saveTimetableCache } from '@/lib/settings';
 import { scheduleClassReminders } from '@/lib/notifications';
 import { refreshWidgets } from '@/lib/widget';
 import { getScheduleSource } from '@/lib/schedule-source';
+import { hasCustomTimes, hasManualSeason } from '@/lib/schedule-times';
 import {
   buildTimetableFromCourses,
   OCR_PERIODS,
@@ -194,17 +195,25 @@ export default function TimetableImportScreen() {
           void scheduleClassReminders(tt).catch(() => {});
           void refreshWidgets().catch(() => {});
         }
+        // 作息时间还没自定义过: 上课提醒会用默认作息, 导入后提醒用户去核对(否则提醒时间可能不准)
+        const timesReady = hasCustomTimes() || hasManualSeason();
+        const timesTip = timesReady
+          ? ''
+          : '\n\n提示：上课提醒按「作息时间表」计算，当前为默认作息。若与学校作息不同，请先设置作息时间，否则提醒时间会不准。';
         Alert.alert(
           '导入成功',
-          external
+          (external
             ? `已把 ${list.length} 门课程保存到第 ${weekNo} 周${isCurrent ? '，当前周课表已更新' : '。把它设为当前周后才会在课表页生效'}`
-            : `已把 ${list.length} 门课程保存到第 ${weekNo} 周。到「课表数据设置」打开外置课表开关即可使用`,
-          external
-            ? [{ text: '完成', onPress: () => router.back() }]
-            : [
-                { text: '留在这里', style: 'cancel' },
-                { text: '去开启', onPress: () => router.replace('/timetable-source' as never) },
-              ],
+            : `已把 ${list.length} 门课程保存到第 ${weekNo} 周。到「课表数据设置」打开外置课表开关即可使用`) + timesTip,
+          [
+            { text: '完成', onPress: () => router.back() },
+            ...(timesReady
+              ? []
+              : [{ text: '去设置作息', onPress: () => router.push('/profile?section=schedule' as never) }]),
+            ...(external
+              ? []
+              : [{ text: '去开启外置课表', onPress: () => router.replace('/timetable-source' as never) }]),
+          ],
         );
       } finally {
         setImporting(false);

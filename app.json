@@ -1,17 +1,18 @@
 ﻿{
     "expo":  {
-                 "name":  "学生综合管理平台",
+                 "name":  "课表助手 Mini",
                  "slug":  "class-schedule",
                  "version": "1.19.46",
                  "orientation":  "portrait",
                  "icon":  "./assets/images/student-icon.png",
-                 "scheme":  "classschedule",
+                 "scheme":  "classschedulemini",
                  "userInterfaceStyle":  "automatic",
                  "ios":  {
                              "icon":  "./assets/expo.icon"
                          },
                  "android":  {
-                                 "package":  "com.classhoke.classschedule",
+                                 "package":  "com.classhoke.classschedule.mini",
+                                 "versionCode":  1,
                                  "usesCleartextTraffic":  true,
                                  "permissions":  [
                                                      "REQUEST_INSTALL_PACKAGES",

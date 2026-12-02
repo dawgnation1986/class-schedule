@@ -475,10 +475,6 @@ export default function ProfileScreen() {
     { title: '开发者选项 (登录修复/调试)', kw: '开发者 选项 调试 登录 修复', hint: '关于与支持', icon: 'terminal-outline' as const, go: () => { goSection('about'); router.push('/dev' as never); } },
   ];
   // 极简模式/Mini 版: 被隐藏的入口不参与搜索(外观 / 赞助 / 资讯 / 成绩待办等)
-  const MINI_HIDDEN = [
-    '云端备份', // Mini 保留云备份入口, 这里不隐藏
-  ];
-  void MINI_HIDDEN;
   const searchItems = SEARCH_ITEMS.filter((it) => {
     if (minimal) {
       if (
