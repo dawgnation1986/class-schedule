@@ -15,7 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { PageBackdrop, usePageBackground } from '@/lib/background';
 import { loadSettings, loadTimetableCache, weekKeyOf } from '@/lib/settings';
 import { beijingNow, type Timetable } from '@/lib/timetable';
-import { loadImportedTimetable } from '@/lib/timetable-ocr';
+import { loadCurrentWeekTimetable } from '@/lib/timetable-semester';
 import { getScheduleSource } from '@/lib/schedule-source';
 import { buildAiPrompt, flattenTimetable, fmtDateOnly, WEEK_LABELS } from '@/lib/timetable-data';
 import { exportTimetableAs, type ExportFormat } from '@/lib/timetable-export';
@@ -53,10 +53,10 @@ export default function TimetableExportScreen() {
       const settings = await loadSettings();
       setClassName(settings?.bjLabel ?? '');
       const external = getScheduleSource() === 'external';
-      const imp = await loadImportedTimetable();
+      const imp = await loadCurrentWeekTimetable();
       if (external && imp) {
-        setTt(imp.tt);
-        setFrom('外部课表');
+        setTt(imp);
+        setFrom('外部课表（当前周）');
         return;
       }
       const cache = await loadTimetableCache();
@@ -66,8 +66,8 @@ export default function TimetableExportScreen() {
         return;
       }
       if (imp) {
-        setTt(imp.tt);
-        setFrom('外部课表');
+        setTt(imp);
+        setFrom('外部课表（当前周）');
         return;
       }
       if (cache) {
@@ -218,12 +218,12 @@ export default function TimetableExportScreen() {
         <GlassCard
           radius={12}
           style={styles.linkRow}
-          onPress={() => router.push('/timetable-ocr' as never)}>
+          onPress={() => router.push('/timetable-source' as never)}>
           <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>导入外部课表</Text>
+            <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>导入 / 管理外部课表</Text>
             <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
-              图片识别，或导入 JSON / TXT / CSV，页内附数据格式规则
+              按周导入；支持图片识别，或 JSON / TXT / CSV，页内附数据格式规则
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />

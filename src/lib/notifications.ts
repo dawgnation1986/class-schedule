@@ -10,6 +10,8 @@ import { getCachedExams, getGradesStat, type ExamInfo } from './school-data';
 import { getCachedWeather } from './weather';
 import { getPeriodTimes, primeScheduleTimes } from './schedule-times';
 import { loadSettings, loadTimetableCache, saveTimetableCache, weekKeyOf } from './settings';
+import { getScheduleSource, primeScheduleSource } from './schedule-source';
+import { loadCurrentWeekTimetable } from './timetable-semester';
 import { refreshWidgets } from './widget';
 
 type NotificationsModule = typeof import('expo-notifications');
@@ -466,6 +468,17 @@ export async function primeReminders(): Promise<void> {
     await scheduleDailyReport();
   } catch {
     // 补排失败不影响启动
+  }
+  // 外置课表: 直接用当前周的分周课表补排, 不依赖内置课表缓存/班级设置
+  try {
+    await primeScheduleSource();
+    if (getScheduleSource() === 'external') {
+      const cur = await loadCurrentWeekTimetable();
+      if (cur) await scheduleClassReminders(cur);
+      return;
+    }
+  } catch {
+    // 读失败继续走内置课表逻辑
   }
   if (lastTimetable) {
     await scheduleClassReminders(lastTimetable);
@@ -970,9 +983,20 @@ export async function refreshTimetableAndRemind(): Promise<void> {
   silentRefreshAt = Date.now();
   silentRefreshing = true;
   try {
+    const now = beijingNow();
+    // 外置课表: 不联网, 直接用当前周的分周课表重排
+    await primeScheduleSource();
+    if (getScheduleSource() === 'external') {
+      const cur = await loadCurrentWeekTimetable();
+      if (cur) {
+        await saveTimetableCache(cur, weekKeyOf(now));
+        await scheduleClassReminders(cur);
+        void refreshWidgets();
+      }
+      return;
+    }
     const s = await loadSettings();
     if (!s) return;
-    const now = beijingNow();
     const tt = await fetchTimetable(s.xb, s.zy, s.bj, s.queryType, now);
     if (!tt.rows.length) return;
     await saveTimetableCache(tt, weekKeyOf(now));

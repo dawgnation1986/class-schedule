@@ -48,6 +48,7 @@ import { DEFAULT_PROFILE, displayName, loadProfile, type UserProfile } from '@/l
 import { loadSessionName } from '@/lib/portal';
 import { getCaptchaAutoEnabled, setCaptchaAutoEnabled } from '@/lib/captcha-ocr';
 import { loadSettings, loadTimetableCache } from '@/lib/settings';
+import { loadSemester } from '@/lib/timetable-semester';
 import { loadTimetableUI, saveTimetableUI, type TimetableUI } from '@/lib/settings';
 import {
   activeSourceLabel,
@@ -451,7 +452,7 @@ export default function ProfileScreen() {
     { title: '自启动 / 后台权限 (重启后提醒仍然生效)', kw: '自启动 后台 权限 电池 优化 省电 重启 熄屏 提醒 不走', hint: '提醒与通知', icon: 'battery-half-outline' as const, go: () => goSection('notify') },
     { title: '天气城市 (跟随定位/手动设置)', kw: '天气 城市 定位 温度 手动', hint: '提醒与通知', icon: 'cloud-outline' as const, go: () => { goSection('notify'); setWxOpen(true); } },
     { title: '倒计时 (四六级/期末考试)', kw: '倒计时 四六级 期末 考试 日期', hint: '课表与学习', icon: 'hourglass-outline' as const, go: () => goSection('schedule') },
-    { title: '课表数据设置 (内置课表/外置课表 开关, 课表预览, 云端同步)', kw: '课表 数据 设置 数据源 内置 外置 导入 外部 切换 预览 开关 同步', hint: '独立页面', icon: 'swap-horizontal-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-source' as never); } },
+    { title: '课表数据设置 (内置课表/外置课表 开关, 按周导入, 课表预览, 云端同步)', kw: '课表 数据 设置 数据源 内置 外置 导入 外部 切换 预览 开关 同步 周次 学期 当前周', hint: '独立页面', icon: 'swap-horizontal-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-source' as never); } },
     { title: '课表截图导入 (图片识别课程)', kw: '课表 截图 导入 OCR 识别 图片 相册 扫描 拍照 JSON TXT CSV', hint: '独立页面', icon: 'scan-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-ocr' as never); } },
     { title: '导出课表 / AI 格式提示词 (JSON/Excel/图片/PPT/日历)', kw: '导出 课表 json txt csv excel xlsx 图片 png ppt 日历 ics ai 提示词 prompt 格式 生成', hint: '独立页面', icon: 'download-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-export' as never); } },
     { title: '每日新闻 (要闻/即时)', kw: '新闻 每日 要闻 即时 资讯 热点 中国新闻网', hint: '独立页面', icon: 'newspaper-outline' as const, go: () => { setSearchOpen(false); router.push('/news' as never); } },
@@ -876,7 +877,15 @@ export default function ProfileScreen() {
                 icon: 'swap-horizontal-outline',
                 onPress: () => router.push('/timetable-source' as never),
               },
-              { title: '课表截图导入', icon: 'scan-outline', onPress: () => router.push('/timetable-ocr' as never) },
+              {
+                title: '课表截图导入',
+                icon: 'scan-outline',
+                onPress: () => {
+                  void loadSemester().then((s) =>
+                    router.push(`/timetable-ocr?week=${s.currentWeek}` as never),
+                  );
+                },
+              },
               { title: '导出课表', icon: 'download-outline', onPress: () => router.push('/timetable-export' as never) },
               // 极简模式: 只保留课表/导入导出, 隐藏成绩、待办、倒计时
               ...(minimal

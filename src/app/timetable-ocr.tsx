@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -32,9 +32,9 @@ import {
   buildTimetableFromCourses,
   OCR_PERIODS,
   parseOcrCourses,
-  saveImportedTimetable,
   type OcrCourse,
 } from '@/lib/timetable-ocr';
+import { saveWeekTimetable } from '@/lib/timetable-semester';
 import { buildFormatRules, parseTimetableData } from '@/lib/timetable-data';
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
@@ -45,6 +45,9 @@ export default function TimetableImportScreen() {
   const colors = useTheme();
   const pageBg = usePageBackground(colors);
   const router = useRouter();
+  const params = useLocalSearchParams<{ week?: string }>();
+  // 从「第 N 周」详情页进入: 导入结果写入这一周
+  const weekNo = Math.max(1, Number(params.week) || 1);
 
   const [mode, setMode] = useState<'image' | 'data'>('image');
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -181,10 +184,11 @@ export default function TimetableImportScreen() {
       setImporting(true);
       try {
         const tt = buildTimetableFromCourses(list);
-        await saveImportedTimetable(tt);
+        const state = await saveWeekTimetable(weekNo, tt);
         // 数据源由「课表数据设置」的开关控制, 导入本身不改数据源
         const external = getScheduleSource() === 'external';
-        if (external) {
+        const isCurrent = state.currentWeek === weekNo;
+        if (external && isCurrent) {
           // 已开启外置课表: 同步到普通缓存, 桌面小组件也能看到
           await saveTimetableCache(tt, weekKeyOf(beijingNow())).catch(() => {});
           void scheduleClassReminders(tt).catch(() => {});
@@ -193,8 +197,8 @@ export default function TimetableImportScreen() {
         Alert.alert(
           '导入成功',
           external
-            ? `已保存 ${list.length} 门课程，外置课表已更新`
-            : `已保存 ${list.length} 门课程。到「课表数据设置」打开外置课表开关即可使用`,
+            ? `已把 ${list.length} 门课程保存到第 ${weekNo} 周${isCurrent ? '，当前周课表已更新' : '。把它设为当前周后才会在课表页生效'}`
+            : `已把 ${list.length} 门课程保存到第 ${weekNo} 周。到「课表数据设置」打开外置课表开关即可使用`,
           external
             ? [{ text: '完成', onPress: () => router.back() }]
             : [
@@ -206,7 +210,7 @@ export default function TimetableImportScreen() {
         setImporting(false);
       }
     },
-    [router],
+    [router, weekNo],
   );
 
   const onImport = useCallback(() => {
@@ -263,7 +267,7 @@ export default function TimetableImportScreen() {
           <Ionicons name="arrow-back" size={22} color={colors.text} />
           <Text style={{ color: colors.text, fontSize: 16 }}>返回</Text>
         </Pressable>
-        <Text style={[styles.title, { color: colors.text }]}>导入外部课表</Text>
+        <Text style={[styles.title, { color: colors.text }]}>导入第 {weekNo} 周课表</Text>
         <View style={styles.backBtn} />
       </View>
 
@@ -271,7 +275,7 @@ export default function TimetableImportScreen() {
         <GlassCard style={styles.card}>
           <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>选择导入方式</Text>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            导入后会切换为「外置课表」；课表页点「刷新」可切回教务系统课表。
+            识别/解析结果会保存到「第 {weekNo} 周」；课表页、小组件与提醒只使用当前周的课表。
           </Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {tab('image', '图片识别', 'scan-outline')}
@@ -497,11 +501,11 @@ export default function TimetableImportScreen() {
               style={[styles.importBtn, { opacity: importing ? 0.6 : 1 }]}>
               {importing && <ActivityIndicator size="small" color="#fff" />}
               <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
-                {importing ? '正在导入…' : '导入到课表'}
+                {importing ? '正在导入…' : `导入到第 ${weekNo} 周`}
               </Text>
             </Pressable>
             <Text style={[styles.note, { color: colors.textSecondary }]}>
-              导入后会切换为「外置课表」；在我的 → 课表里可以切回内置课表。
+              导入后只在「当前周」生效；可在「课表数据设置」把这一周设为当前周。
             </Text>
           </>
         )}

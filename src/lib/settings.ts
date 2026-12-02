@@ -69,6 +69,11 @@ export async function saveTimetableCache(tt: Timetable, weekKey: string): Promis
   }
 }
 
+/** 清除课表缓存(外置课表清空当前周时用, 避免小组件还显示旧课) */
+export async function clearTimetableCache(): Promise<void> {
+  await AsyncStorage.removeItem(TT_CACHE_KEY).catch(() => {});
+}
+
 /** 读取上次缓存的课表(无缓存返回 null; 调用方自行比对 weekKey 是否为当前周) */
 export async function loadTimetableCache(): Promise<{ weekKey: string; tt: Timetable } | null> {
   try {

@@ -49,7 +49,7 @@ import { NovaTimetable } from '@/components/timetable-nova';
 import { getExams, type ExamInfo } from '@/lib/school-data';
 import { daysUntil, loadCountdowns, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
-import { clearImportedTimetable, loadImportedTimetable } from '@/lib/timetable-ocr';
+import { loadCurrentWeekTimetable } from '@/lib/timetable-semester';
 import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
 
 const WEEK_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -397,10 +397,10 @@ function ClassicScreen() {
       // 只有数据源选为「外置课表」时才优先展示导入的课表
       await primeScheduleSource();
       if (getScheduleSource() === 'external') {
-        const imp = await loadImportedTimetable();
-        if (imp) {
+        const cur = await loadCurrentWeekTimetable();
+        if (cur) {
           setImported(true);
-          setTimetable(imp.tt);
+          setTimetable(cur);
         }
       }
       const c = await loadTimetableCache();
@@ -461,17 +461,17 @@ function ClassicScreen() {
     // 数据源为「外置课表」: 只展示导入的课表, 不再联网;
     // 数据源为「内置课表」: 忽略导入数据, 正常走教务系统(不会删除已导入内容)
     if (getScheduleSource() === 'external') {
-      const imp = await loadImportedTimetable();
-      if (imp) {
+      const cur = await loadCurrentWeekTimetable();
+      if (cur) {
         setImported(true);
-        setTimetable(imp.tt);
+        setTimetable(cur);
         setError(null);
         setLoading(false);
         return;
       }
       setImported(false);
       setLoading(false);
-      setError('还没有外部课表。去「我的 → 课表与学习 → 导入外部课表」添加，或切回内置课表');
+      setError('还没有外部课表。去「我的 → 课表与学习 → 课表数据设置」添加周次并导入，或切回内置课表');
       return;
     }
     setImported(false);
@@ -579,9 +579,8 @@ function ClassicScreen() {
     refresh();
   }, [refresh]);
 
-  /** 回到内置课表: 清除导入数据并切回联网课表 */
+  /** 回到内置课表: 只切换数据源, 已导入的分周课表保留 */
   const exitImported = useCallback(() => {
-    void clearImportedTimetable();
     setScheduleSource('builtin');
     setImported(false);
     refresh(undefined, undefined, undefined, true);

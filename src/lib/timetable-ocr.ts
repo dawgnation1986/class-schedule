@@ -8,8 +8,6 @@
  *  4. 其余文字按最近的列/行归入单元格, 单元格内再拆课程;
  *  5. 没有表头坐标时退化为按"含周次的行"逐条识别, 由用户手动选星期/节次。
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import type { OcrLine } from './captcha-ocr';
 import { parseWeeks, type CourseEntry, type Timetable, type TimetableRow } from './timetable';
 
@@ -342,30 +340,4 @@ export function buildTimetableFromCourses(courses: OcrCourse[]): Timetable {
   }
 
   return { rows, loading: false };
-}
-
-// ---------- 导入课表的持久化 ----------
-
-const IMPORTED_KEY = 'timetable.imported.v1';
-
-export type ImportedTimetable = { tt: Timetable; at: number };
-
-export async function loadImportedTimetable(): Promise<ImportedTimetable | null> {
-  try {
-    const raw = await AsyncStorage.getItem(IMPORTED_KEY);
-    if (!raw) return null;
-    const e = JSON.parse(raw) as Partial<ImportedTimetable>;
-    if (!e?.tt?.rows?.length) return null;
-    return { tt: e.tt, at: e.at ?? 0 };
-  } catch {
-    return null;
-  }
-}
-
-export async function saveImportedTimetable(tt: Timetable): Promise<void> {
-  await AsyncStorage.setItem(IMPORTED_KEY, JSON.stringify({ tt, at: Date.now() })).catch(() => {});
-}
-
-export async function clearImportedTimetable(): Promise<void> {
-  await AsyncStorage.removeItem(IMPORTED_KEY).catch(() => {});
 }

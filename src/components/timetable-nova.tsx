@@ -20,7 +20,7 @@ import { loadSettings, loadTimetableCache, saveTimetableCache, saveTimetableUI, 
 import { refreshWidgets } from '@/lib/widget';
 import { getPeriodTimes, subscribeTimes } from '@/lib/schedule-times';
 import { scheduleClassReminders } from '@/lib/notifications';
-import { clearImportedTimetable, loadImportedTimetable } from '@/lib/timetable-ocr';
+import { loadCurrentWeekTimetable } from '@/lib/timetable-semester';
 import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
 import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
@@ -83,10 +83,10 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
     void (async () => {
       await primeScheduleSource();
       if (getScheduleSource() === 'external') {
-        const imp = await loadImportedTimetable();
-        if (imp) {
+        const cur = await loadCurrentWeekTimetable();
+        if (cur) {
           setImported(true);
-          setTimetable(imp.tt);
+          setTimetable(cur);
           setLoading(false);
         }
       }
@@ -108,11 +108,11 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
         try {
           // 数据源为「外置课表」时只展示导入的课表; 内置课表则忽略导入数据
           if (getScheduleSource() === 'external') {
-            const imp = await loadImportedTimetable();
-            if (imp) {
+            const cur = await loadCurrentWeekTimetable();
+            if (cur) {
               if (alive) {
                 setImported(true);
-                setTimetable(imp.tt);
+                setTimetable(cur);
                 const s0 = await loadSettings();
                 if (s0) setClassName(s0.bjLabel);
               }
@@ -120,7 +120,7 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
             }
             if (alive) {
               setImported(false);
-              setError('还没有外部课表。去「我的 → 课表与学习 → 导入外部课表」添加，或切回内置课表');
+              setError('还没有外部课表。去「我的 → 课表与学习 → 课表数据设置」添加周次并导入，或切回内置课表');
             }
             return;
           }
@@ -155,9 +155,8 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
     }, [selected, reloadKey]),
   );
 
-  /** 回到内置课表: 清除导入数据并切回联网课表 */
+  /** 回到内置课表: 只切换数据源, 已导入的分周课表保留 */
   const exitImported = useCallback(() => {
-    void clearImportedTimetable();
     setScheduleSource('builtin');
     setImported(false);
     setReloadKey((k) => k + 1);

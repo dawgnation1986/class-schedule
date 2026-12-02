@@ -1,11 +1,22 @@
-/** 课表数据设置: 开关切换内置(教务系统)/外置(导入)课表, 并预览当前来源的整周课表 */
+/** 课表数据设置: 开关切换内置(教务系统)/外置(导入)课表, 外置课表按学期分周管理 */
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { GlassCard } from '@/components/glass-surface';
+import { TimetablePreview } from '@/components/timetable-preview';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { PageBackdrop, usePageBackground } from '@/lib/background';
@@ -13,17 +24,19 @@ import { useScheduleSource } from '@/hooks/use-schedule-source';
 import { setScheduleSource } from '@/lib/schedule-source';
 import { beijingNow, type Timetable } from '@/lib/timetable';
 import {
-  clearImportedTimetable,
-  loadImportedTimetable,
-  type ImportedTimetable,
-} from '@/lib/timetable-ocr';
-import { loadTimetableCache, weekKeyOf } from '@/lib/settings';
+  addWeek,
+  clearSemester,
+  courseCountOf,
+  currentWeekTimetable,
+  generateWeeks,
+  loadSemester,
+  missingWeeks,
+  setCurrentWeek,
+  type SemesterTimetable,
+} from '@/lib/timetable-semester';
+import { loadTimetableCache, saveTimetableCache, weekKeyOf } from '@/lib/settings';
 import { scheduleClassReminders } from '@/lib/notifications';
 import { refreshWidgets } from '@/lib/widget';
-import { WEEK_LABELS } from '@/lib/timetable-data';
-
-const DAY_COLS = WEEK_LABELS;
-const CELL_W = 88;
 
 /** 时间戳 → 9月12日 14:05 */
 function shortTime(ts: number): string {
@@ -39,19 +52,21 @@ export default function TimetableSourceScreen() {
   const router = useRouter();
   const source = useScheduleSource();
 
-  const [imported, setImported] = useState<ImportedTimetable | null>(null);
+  const [semester, setSemester] = useState<SemesterTimetable | null>(null);
   const [cache, setCache] = useState<{ weekKey: string; tt: Timetable } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [genOpen, setGenOpen] = useState(false);
+  const [genText, setGenText] = useState('18');
 
-  // 每次回到本页都重新读取, 导入 / 清除后预览立即更新
+  // 每次回到本页都重新读取, 导入 / 删除后列表与预览立即更新
   useFocusEffect(
     useCallback(() => {
       let alive = true;
       void (async () => {
-        const imp = await loadImportedTimetable();
+        const sem = await loadSemester();
         const c = await loadTimetableCache();
         if (!alive) return;
-        setImported(imp);
+        setSemester(sem);
         setCache(c);
         setLoaded(true);
       })();
@@ -62,39 +77,98 @@ export default function TimetableSourceScreen() {
   );
 
   const external = source === 'external';
-  const tt = external ? imported?.tt ?? null : cache?.tt ?? null;
+  const weeks = semester?.weeks ?? [];
+  const currentWeek = semester?.currentWeek ?? 1;
+  const externalTt = semester ? currentWeekTimetable(semester) : null;
+  const tt = external ? externalTt : cache?.tt ?? null;
   const from = external
-    ? imported
-      ? '外置课表（导入）'
-      : '外置课表（还没有数据）'
+    ? externalTt
+      ? `外置课表（第 ${currentWeek} 周）`
+      : `外置课表（第 ${currentWeek} 周 · 还没有课表）`
     : cache
       ? cache.weekKey === weekKeyOf(beijingNow())
         ? '内置课表（本周缓存）'
         : '内置课表（上次缓存）'
       : '内置课表（还没有缓存）';
-  const courseCount = tt
-    ? tt.rows.reduce((n, r) => n + r.days.reduce((m, list) => m + list.filter((c) => c.name).length, 0), 0)
-    : 0;
+  const courseCount = courseCountOf(tt);
+
+  /** 当前周同步到小组件/提醒(仅外置课表生效时) */
+  const applyRuntime = useCallback(
+    (state: SemesterTimetable, active: boolean) => {
+      if (!active) return;
+      const current = currentWeekTimetable(state);
+      if (current) {
+        void saveTimetableCache(current, weekKeyOf(beijingNow())).catch(() => {});
+        void scheduleClassReminders(current).catch(() => {});
+      }
+      void refreshWidgets().catch(() => {});
+    },
+    [],
+  );
 
   const toggle = useCallback(
     (next: boolean) => {
       setScheduleSource(next ? 'external' : 'builtin');
-      const target = next ? imported?.tt : cache?.tt;
-      if (target) void scheduleClassReminders(target).catch(() => {});
-      void refreshWidgets().catch(() => {});
+      if (next) {
+        void (async () => {
+          const s = semester ?? (await loadSemester());
+          const target = currentWeekTimetable(s);
+          if (target) {
+            await saveTimetableCache(target, weekKeyOf(beijingNow())).catch(() => {});
+            void scheduleClassReminders(target).catch(() => {});
+          }
+          void refreshWidgets().catch(() => {});
+        })();
+      } else {
+        void refreshWidgets().catch(() => {});
+      }
     },
-    [imported, cache],
+    [semester],
   );
 
-  const clearImported = useCallback(() => {
-    Alert.alert('清除外部课表', '删除已导入的课表，并切回内置课表？', [
+  const onAddWeek = useCallback(() => {
+    void addWeek().then(setSemester);
+  }, []);
+
+  const onGenerate = useCallback(() => {
+    const n = Number(genText);
+    if (!Number.isFinite(n) || n < 1 || n > 60) {
+      Alert.alert('周数不对', '请输入 1 - 60 之间的学期总周数');
+      return;
+    }
+    void generateWeeks(n).then((s) => {
+      setSemester(s);
+      setGenOpen(false);
+    });
+  }, [genText]);
+
+  const setAsCurrent = useCallback(
+    (week: number) => {
+      void setCurrentWeek(week).then((s) => {
+        setSemester(s);
+        applyRuntime(s, external);
+      });
+    },
+    [applyRuntime, external],
+  );
+
+  /** 快捷导入: 还没有周次时自动先加第 1 周 */
+  const importCurrent = useCallback(async () => {
+    let s = semester ?? (await loadSemester());
+    if (!s.weeks.length) s = await addWeek();
+    setSemester(s);
+    router.push(`/timetable-ocr?week=${s.currentWeek}` as never);
+  }, [semester, router]);
+
+  const clearAll = useCallback(() => {
+    Alert.alert('清除所有外部课表', '删除全部周次和已导入的课表，并切回内置课表？', [
       { text: '取消', style: 'cancel' },
       {
         text: '清除',
         style: 'destructive',
         onPress: () => {
-          void clearImportedTimetable().then(() => {
-            setImported(null);
+          void clearSemester().then((s) => {
+            setSemester(s);
             setScheduleSource('builtin');
             void refreshWidgets().catch(() => {});
           });
@@ -103,16 +177,36 @@ export default function TimetableSourceScreen() {
     ]);
   }, []);
 
+  /** 返回前检查还有哪些周没导入 */
+  const leave = useCallback(() => {
+    const missing = semester ? missingWeeks(semester) : [];
+    if (missing.length) {
+      const names = missing.slice(0, 6).map((w) => `第 ${w} 周`).join('、');
+      Alert.alert(
+        '还有周次没导入',
+        `${names}${missing.length > 6 ? ` 等 ${missing.length} 周` : ''}还没有课表，确定先离开？`,
+        [
+          { text: '继续编辑', style: 'cancel' },
+          { text: '仍要返回', onPress: () => router.back() },
+        ],
+      );
+      return;
+    }
+    router.back();
+  }, [router, semester]);
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={['top']}>
       <PageBackdrop />
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable onPress={leave} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={colors.text} />
           <Text style={{ color: colors.text, fontSize: 16 }}>返回</Text>
         </Pressable>
         <Text style={[styles.title, { color: colors.text }]}>课表数据设置</Text>
-        <View style={styles.backBtn} />
+        <Pressable onPress={leave} style={[styles.backBtn, { justifyContent: 'flex-end' }]}>
+          <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '700' }}>完成</Text>
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -133,7 +227,7 @@ export default function TimetableSourceScreen() {
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>使用外置课表</Text>
               <Text style={{ color: colors.textSecondary, fontSize: 11.5, marginTop: 2 }}>
-                {external ? '已开启 · 课表、小组件与提醒都用导入的课表' : '关闭时使用教务系统内置课表'}
+                {external ? '已开启 · 课表、小组件与提醒都用当前周的外置课表' : '关闭时使用教务系统内置课表'}
               </Text>
             </View>
             <Switch
@@ -152,21 +246,19 @@ export default function TimetableSourceScreen() {
               borderTopColor: 'rgba(128,128,128,0.28)',
               gap: 4,
             }}>
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-              当前数据源：{from}
-            </Text>
-            {external && imported && (
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>当前数据源：{from}</Text>
+            {external && externalTt && (
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                导入时间：{shortTime(imported.at)} · 共 {courseCount} 门课
+                共 {courseCount} 门课 · 第 {currentWeek} 周
               </Text>
             )}
-            {external && !imported && (
+            {external && !externalTt && (
               <Pressable
-                onPress={() => router.push('/timetable-ocr' as never)}
+                onPress={() => router.push(`/timetable-week?week=${currentWeek}` as never)}
                 style={[styles.warnRow, { borderColor: 'rgba(234,179,8,0.55)' }]}>
                 <Ionicons name="alert-circle-outline" size={16} color="#d97706" />
                 <Text style={{ flex: 1, color: '#b45309', fontSize: 12 }}>
-                  还没有导入外部课表，点这里去导入
+                  第 {currentWeek} 周还没有课表，点这里去导入
                 </Text>
                 <Ionicons name="chevron-forward" size={14} color="#b45309" />
               </Pressable>
@@ -174,62 +266,162 @@ export default function TimetableSourceScreen() {
           </View>
         </GlassCard>
 
+        {/* 周次列表: 一个学期可以有任意多周, 每周一张课表 */}
+        <GlassCard style={styles.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>外置课表 · 按周管理</Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 11.5, marginTop: 3, lineHeight: 16 }}>
+                点某一周查看或导入；课表页、小组件与提醒使用「当前周」。
+              </Text>
+            </View>
+            <Text style={{ color: colors.textSecondary, fontSize: 11.5 }}>共 {weeks.length} 周</Text>
+          </View>
+
+          {weeks.length === 0 ? (
+            <View style={{ alignItems: 'center', paddingVertical: 18, gap: 5 }}>
+              {!loaded ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <>
+                  <Ionicons name="albums-outline" size={26} color={colors.textSecondary} />
+                  <Text style={{ color: colors.textSecondary, fontSize: 12.5 }}>还没有周次</Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 11.5, textAlign: 'center' }}>
+                    点下面「添加一周」，或按学期总周数一次生成
+                  </Text>
+                </>
+              )}
+            </View>
+          ) : (
+            <View style={{ gap: 7, marginTop: 11 }}>
+              {weeks.map((w) => {
+                const isCurrent = w.week === currentWeek;
+                return (
+                  <Pressable
+                    key={w.week}
+                    onPress={() => router.push(`/timetable-week?week=${w.week}` as never)}
+                    style={[
+                      styles.weekRow,
+                      {
+                        borderColor: isCurrent ? 'rgba(37,99,235,0.55)' : 'rgba(128,128,128,0.26)',
+                        backgroundColor: isCurrent ? 'rgba(37,99,235,0.09)' : 'transparent',
+                      },
+                    ]}>
+                    <View
+                      style={{
+                        minWidth: 62,
+                        paddingVertical: 4,
+                        paddingHorizontal: 7,
+                        borderRadius: 8,
+                        alignItems: 'center',
+                        backgroundColor: w.tt ? 'rgba(37,99,235,0.13)' : 'rgba(239,68,68,0.10)',
+                      }}>
+                      <Text
+                        style={{
+                          color: w.tt ? colors.primary : '#ef4444',
+                          fontSize: 11.5,
+                          fontWeight: '800',
+                        }}>
+                        第 {w.week} 周
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      {w.tt ? (
+                        <Text style={{ color: colors.textSecondary, fontSize: 11.5 }} numberOfLines={1}>
+                          已导入 · {courseCountOf(w.tt)} 门课 · {shortTime(w.at)}
+                        </Text>
+                      ) : (
+                        <Text style={{ color: '#ef4444', fontSize: 11.5 }}>未导入 · 点这里去导入</Text>
+                      )}
+                    </View>
+                    {isCurrent ? (
+                      <View style={styles.currentBadge}>
+                        <Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800' }}>当前周</Text>
+                      </View>
+                    ) : (
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          setAsCurrent(w.week);
+                        }}
+                        hitSlop={6}
+                        style={[styles.setBtn, { borderColor: 'rgba(37,99,235,0.5)' }]}>
+                        <Text style={{ color: colors.primary, fontSize: 10.5, fontWeight: '700' }}>设为当前</Text>
+                      </Pressable>
+                    )}
+                    <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            <Pressable
+              onPress={onAddWeek}
+              style={[styles.miniBtn, { borderColor: 'rgba(37,99,235,0.5)' }]}>
+              <Ionicons name="add" size={15} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>添加一周</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setGenOpen((v) => !v)}
+              style={[styles.miniBtn, { borderColor: 'rgba(128,128,128,0.4)' }]}>
+              <Ionicons name="grid-outline" size={14} color={colors.text} />
+              <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>按学期生成</Text>
+            </Pressable>
+          </View>
+
+          {genOpen && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 9 }}>
+              <TextInput
+                value={genText}
+                onChangeText={setGenText}
+                keyboardType="number-pad"
+                placeholder="学期总周数"
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.genInput,
+                  { color: colors.text, borderColor: 'rgba(128,128,128,0.35)' },
+                ]}
+              />
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>周</Text>
+              <Pressable
+                onPress={onGenerate}
+                style={{
+                  borderRadius: 9,
+                  backgroundColor: '#2563EB',
+                  paddingVertical: 8,
+                  paddingHorizontal: 16,
+                }}>
+                <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '800' }}>生成</Text>
+              </Pressable>
+            </View>
+          )}
+
+          <Text style={{ color: colors.textSecondary, fontSize: 10.5, marginTop: 9, lineHeight: 15 }}>
+            按学期生成会补齐第 1…N 周（已导入的周保持不变），适合每周课表不同的大学课表。
+          </Text>
+        </GlassCard>
+
         {/* 课表预览: 当前数据源的整周课表 */}
         <GlassCard style={[styles.card, { paddingHorizontal: 10 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 6 }}>
             <Text style={{ flex: 1, color: colors.text, fontSize: 14, fontWeight: '800' }}>
-              课表预览{courseCount ? ` · ${courseCount} 门课` : ''}
+              课表预览{external ? ` · 第 ${currentWeek} 周` : ''}
+              {courseCount ? ` · ${courseCount} 门课` : ''}
             </Text>
             {!loaded && <ActivityIndicator size="small" color={colors.primary} />}
           </View>
 
           {tt ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={{ paddingBottom: 6 }}>
-                <View style={{ flexDirection: 'row' }}>
-                  <View style={[styles.cell, styles.headCell, { width: 44 }]}>
-                    <Text style={[styles.headText, { color: colors.textSecondary }]}>节次</Text>
-                  </View>
-                  {DAY_COLS.map((d) => (
-                    <View key={d} style={[styles.cell, styles.headCell]}>
-                      <Text style={[styles.headText, { color: colors.textSecondary }]}>{d}</Text>
-                    </View>
-                  ))}
-                </View>
-                {tt.rows.map((row) => (
-                  <View key={row.index} style={{ flexDirection: 'row' }}>
-                    <View style={[styles.cell, { width: 44, justifyContent: 'center' }]}>
-                      <Text style={{ color: colors.textSecondary, fontSize: 10 }}>{row.period}</Text>
-                    </View>
-                    {row.days.map((list, i) => (
-                      <View key={i} style={styles.cell}>
-                        {list
-                          .filter((c) => c.name)
-                          .map((c, k) => (
-                            <View key={k} style={{ marginBottom: 2 }}>
-                              <Text style={{ color: colors.text, fontSize: 10.5 }} numberOfLines={2}>
-                                {c.name}
-                              </Text>
-                              {!!c.location && (
-                                <Text style={{ color: colors.textSecondary, fontSize: 9.5 }} numberOfLines={1}>
-                                  @{c.location}
-                                </Text>
-                              )}
-                            </View>
-                          ))}
-                      </View>
-                    ))}
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
+            <TimetablePreview tt={tt} />
           ) : (
             loaded && (
               <View style={{ alignItems: 'center', paddingVertical: 22, gap: 6 }}>
                 <Ionicons name="calendar-outline" size={26} color={colors.textSecondary} />
                 <Text style={{ color: colors.textSecondary, fontSize: 12.5, textAlign: 'center', lineHeight: 19 }}>
                   {external
-                    ? '还没有外部课表\n先导入图片或数据文件，再打开上面的开关'
+                    ? `第 ${currentWeek} 周还没有课表\n点上面的周次进去导入，或先添加一周`
                     : '还没有内置课表缓存\n打开课表页刷新一次即可预览'}
                 </Text>
               </View>
@@ -239,9 +431,14 @@ export default function TimetableSourceScreen() {
 
         {/* 快捷操作 */}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <GlassCard radius={12} style={styles.action} onPress={() => router.push('/timetable-ocr' as never)}>
+          <GlassCard
+            radius={12}
+            style={styles.action}
+            onPress={() => void importCurrent()}>
             <Ionicons name="cloud-upload-outline" size={19} color={colors.primary} />
-            <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>导入外部课表</Text>
+            <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>
+              导入第 {currentWeek} 周
+            </Text>
           </GlassCard>
           <GlassCard radius={12} style={styles.action} onPress={() => router.push('/timetable-export' as never)}>
             <Ionicons name="download-outline" size={19} color={colors.primary} />
@@ -249,16 +446,16 @@ export default function TimetableSourceScreen() {
           </GlassCard>
         </View>
 
-        {imported && (
-          <GlassCard radius={12} style={styles.clearRow} onPress={clearImported}>
+        {weeks.length > 0 && (
+          <GlassCard radius={12} style={styles.clearRow} onPress={clearAll}>
             <Ionicons name="trash-outline" size={17} color="#ef4444" />
-            <Text style={{ color: '#ef4444', fontSize: 13, fontWeight: '600' }}>清除外部课表</Text>
+            <Text style={{ color: '#ef4444', fontSize: 13, fontWeight: '600' }}>清除所有外部课表</Text>
           </GlassCard>
         )}
 
         <Text style={{ color: colors.textSecondary, fontSize: 11, lineHeight: 17, textAlign: 'center' }}>
           开关控制课表来源：关闭用教务系统课表，开启用导入的课表。{'\n'}
-          数据源与导入的课表都会跟随「云端备份」同步到其他设备。
+          周次与课表都会跟随「云端备份」同步到其他设备。
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -278,15 +475,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '800' },
   content: { padding: Spacing.three, gap: 12, paddingBottom: 48 },
   card: { borderRadius: 14, padding: 14, overflow: 'hidden' },
-  cell: {
-    width: CELL_W,
-    minHeight: 40,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(128,128,128,0.28)',
-    padding: 3,
-  },
-  headCell: { minHeight: 24, justifyContent: 'center', alignItems: 'center' },
-  headText: { fontSize: 10.5, fontWeight: '700' },
   warnRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -296,6 +484,45 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 9,
     marginTop: 6,
+  },
+  weekRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    paddingVertical: 9,
+    paddingHorizontal: 9,
+  },
+  currentBadge: {
+    borderRadius: 7,
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    backgroundColor: '#2563EB',
+  },
+  setBtn: {
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+  },
+  miniBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 9,
+  },
+  genInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    fontSize: 13,
   },
   action: {
     flex: 1,
