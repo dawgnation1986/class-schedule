@@ -14,8 +14,10 @@ import { getMirrors, testAllMirrors, type Mirror } from './gh-mirrors';
 
 const REPO = 'dawgnation1986/class-schedule';
 export { REPO };
-// 注意: /releases/latest 不含预发布版本, 想提示 pre 版必须拉列表
+// 注意: /releases/latest 不含预发布版本; 列表接口偶发索引滞后(新版本已发布却不在列表里),
+// 所以两个接口都查, 取版本号最高的一个
 const RELEASES_URL = `https://api.github.com/repos/${REPO}/releases?per_page=10`;
+const LATEST_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
 const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
 
 /** 当前版本 (app.json version) */
@@ -55,39 +57,63 @@ function cmpVersion(a: string, b: string): number {
   return 0;
 }
 
+/** 单条 Release 的字段(列表接口与 latest 接口结构一致) */
+type ReleaseJson = {
+  tag_name?: string;
+  body?: string;
+  published_at?: string;
+  prerelease?: boolean;
+  assets?: { name: string; size?: number; browser_download_url: string }[];
+};
+
+async function fetchReleaseJson(url: string): Promise<unknown> {
+  const r = await fetch(url, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'class-schedule-app' },
+  });
+  if (!r.ok) return null;
+  return r.json();
+}
+
+function toUpdateInfo(j: ReleaseJson, current: string): UpdateInfo | null {
+  if (!j?.tag_name) return null;
+  const latest = parseTag(j.tag_name);
+  // 同一 Release 会同时挂完整版与 Mini 版 APK: 完整版必须排除名称含 mini 的资产,
+  // 否则会按资产顺序误下载成 Mini 安装包
+  const apks = (j.assets ?? []).filter((a) => a.name.toLowerCase().endsWith('.apk'));
+  const apk = apks.find((a) => !a.name.toLowerCase().includes('mini')) ?? apks[0];
+  return {
+    hasUpdate: cmpVersion(latest, current) > 0,
+    current,
+    latest,
+    apkUrl: apk?.browser_download_url ?? null,
+    sizeHint: apk?.size ?? null,
+    notes: j.body ?? '',
+    publishedAt: j.published_at ?? '',
+    prerelease: j.prerelease ?? /-/.test(latest),
+  };
+}
+
 /** 查询最新 Release; 网络失败返回 null (不影响使用) */
 export async function checkUpdate(): Promise<UpdateInfo | null> {
   try {
-    const r = await fetch(RELEASES_URL, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'class-schedule-app' },
-    });
-    if (!r.ok) return null;
-    const list = (await r.json()) as {
-      tag_name?: string;
-      body?: string;
-      published_at?: string;
-      prerelease?: boolean;
-      assets?: { name: string; size?: number; browser_download_url: string }[];
-    }[];
-    // 列表按发布时间倒序, 第一条即最新(含预发布)
-    const j = Array.isArray(list) ? list[0] : null;
-    if (!j?.tag_name) return null;
-    const latest = parseTag(j.tag_name);
+    // /releases 列表接口曾出现索引滞后: 新版本已发布, latest 能拿到但列表里没有,
+    // 导致旧客户端一直检测不到更新. 这里两个接口并行查, 取版本号最高的一个
+    const [one, list] = await Promise.all([
+      fetchReleaseJson(LATEST_URL).catch(() => null),
+      fetchReleaseJson(RELEASES_URL).catch(() => null),
+    ]);
+    const candidates: ReleaseJson[] = [];
+    if (one && typeof one === 'object' && !Array.isArray(one)) candidates.push(one as ReleaseJson);
+    if (Array.isArray(list)) candidates.push(...(list as ReleaseJson[]));
+    const valid = candidates.filter((j) => !!j?.tag_name);
+    if (!valid.length) return null;
     const current = currentVersion();
-    // 同一 Release 会同时挂完整版与 Mini 版 APK: 完整版必须排除名称含 mini 的资产,
-    // 否则会按资产顺序误下载成 Mini 安装包
-    const apks = (j.assets ?? []).filter((a) => a.name.toLowerCase().endsWith('.apk'));
-    const apk = apks.find((a) => !a.name.toLowerCase().includes('mini')) ?? apks[0];
-    return {
-      hasUpdate: cmpVersion(latest, current) > 0,
-      current,
-      latest,
-      apkUrl: apk?.browser_download_url ?? null,
-      sizeHint: apk?.size ?? null,
-      notes: j.body ?? '',
-      publishedAt: j.published_at ?? '',
-      prerelease: j.prerelease ?? /-/.test(latest),
-    };
+    let best: UpdateInfo | null = null;
+    for (const j of valid) {
+      const info = toUpdateInfo(j, current);
+      if (info && (!best || cmpVersion(info.latest, best.latest) > 0)) best = info;
+    }
+    return best;
   } catch {
     return null;
   }
