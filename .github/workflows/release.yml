@@ -93,7 +93,7 @@ jobs:
             echo "---"
             echo "自动构建于 $(date -u '+%Y-%m-%d %H:%M UTC')"
             echo
-            echo "- \`class-schedule-${TAG}.apk\`：完整版（覆盖安装不会丢失课表设置与本地数据）"
+            echo "- \`class-schedule-full-${TAG}.apk\`：完整版（覆盖安装不会丢失课表设置与本地数据）"
             echo "- \`class-schedule-mini-${TAG}.apk\`：Mini 版（独立包名，可与完整版共存，只保留课表 / 天气 / 作息 / 上课提醒）"
           } > release-notes.md
 
@@ -220,7 +220,7 @@ jobs:
         run: |
           cd dist
           ls -la
-          APK_NAME="class-schedule-${TAG}.apk"
+          APK_NAME="class-schedule-full-${TAG}.apk"
           MINI_APK_NAME="class-schedule-mini-${TAG}.apk"
           mv class-schedule.apk "$APK_NAME"
           mv class-schedule-mini.apk "$MINI_APK_NAME"
@@ -234,10 +234,10 @@ jobs:
           # APK 已在上一步存为 Actions 产物, 不会丢失
           ok=0
           for i in 1 2 3 4 5; do
-            if gh release create "$TAG" "$APK_NAME" "$MINI_APK_NAME" --title "$TITLE" --notes-file release-notes.md $PRERELEASE_FLAG; then
+            if gh release create "$TAG" "$MINI_APK_NAME" "$APK_NAME" --title "$TITLE" --notes-file release-notes.md $PRERELEASE_FLAG; then
               ok=1; break
             fi
-            if gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" "$APK_NAME" "$MINI_APK_NAME" --clobber; then
+            if gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" "$MINI_APK_NAME" "$APK_NAME" --clobber; then
               ok=1; break
             fi
             echo "创建 Release 失败(第 $i 次), 20 秒后重试..."

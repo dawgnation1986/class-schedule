@@ -74,7 +74,10 @@ export async function checkUpdate(): Promise<UpdateInfo | null> {
     if (!j?.tag_name) return null;
     const latest = parseTag(j.tag_name);
     const current = currentVersion();
-    const apk = (j.assets ?? []).find((a) => a.name.toLowerCase().endsWith('.apk'));
+    // 同一 Release 会同时挂完整版与 Mini 版 APK: 完整版必须排除名称含 mini 的资产,
+    // 否则会按资产顺序误下载成 Mini 安装包
+    const apks = (j.assets ?? []).filter((a) => a.name.toLowerCase().endsWith('.apk'));
+    const apk = apks.find((a) => !a.name.toLowerCase().includes('mini')) ?? apks[0];
     return {
       hasUpdate: cmpVersion(latest, current) > 0,
       current,
