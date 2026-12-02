@@ -49,7 +49,7 @@ import { NovaTimetable } from '@/components/timetable-nova';
 import { getExams, type ExamInfo } from '@/lib/school-data';
 import { daysUntil, loadCountdowns, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
-import { loadCurrentWeekTimetable } from '@/lib/timetable-semester';
+import { currentWeekTimetable, loadSemester } from '@/lib/timetable-semester';
 import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
 import { IS_MINI } from '@/lib/variant';
 
@@ -398,7 +398,9 @@ function ClassicScreen() {
       // 只有数据源选为「外置课表」时才优先展示导入的课表
       await primeScheduleSource();
       if (getScheduleSource() === 'external') {
-        const cur = await loadCurrentWeekTimetable();
+        const sem = await loadSemester();
+        setExtWeek({ week: sem.currentWeek, total: sem.weeks.length });
+        const cur = currentWeekTimetable(sem);
         if (cur) {
           setImported(true);
           setTimetable(cur);
@@ -417,9 +419,11 @@ function ClassicScreen() {
   // 跟随作息时间表变化(手动编辑/JSON 导入/切换季节后自动刷新)
   useEffect(() => subscribeTimes(() => setPeriodTimes(getPeriodTimes())), []);
   const [selectedDate, setSelectedDate] = useState(() => beijingNow());
-  // 底部周次条(跟随当前查询日期)
-  const weekNo = semesterWeekNo(selectedDate);
-  const weekRange = weekRangeText(selectedDate);
+  // 外置课表: 直接记录「当前周」, 底部周次条不再用开学日期推算
+  const [extWeek, setExtWeek] = useState<{ week: number; total: number } | null>(null);
+  // 底部周次条(内置课表跟随查询日期; 外置课表跟随当前周)
+  const weekNo = extWeek ? extWeek.week : semesterWeekNo(selectedDate);
+  const weekRange = extWeek ? `外置课表 · 共 ${extWeek.total} 周` : weekRangeText(selectedDate);
   const [weather, setWeather] = useState<Weather | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
   const weatherRef = useRef<Weather | null>(null);
@@ -462,7 +466,9 @@ function ClassicScreen() {
     // 数据源为「外置课表」: 只展示导入的课表, 不再联网;
     // 数据源为「内置课表」: 忽略导入数据, 正常走教务系统(不会删除已导入内容)
     if (getScheduleSource() === 'external') {
-      const cur = await loadCurrentWeekTimetable();
+      const sem = await loadSemester();
+      setExtWeek({ week: sem.currentWeek, total: sem.weeks.length });
+      const cur = currentWeekTimetable(sem);
       if (cur) {
         setImported(true);
         setTimetable(cur);
@@ -475,6 +481,7 @@ function ClassicScreen() {
       setError('还没有外部课表。去「我的 → 课表与学习 → 课表数据设置」添加周次并导入，或切回内置课表');
       return;
     }
+    setExtWeek(null);
     setImported(false);
     if (!target) return;
     // 主页的查询类型跟随设置(主页可临时切换查看, 重新进入页面后恢复为设置值)
@@ -1208,14 +1215,20 @@ function ClassicScreen() {
             ]}>
             <GlassSurface radius={16} />
             <View style={styles.weekNav}>
+              {!extWeek && (
+                <Pressable
+                  onPress={() => shiftDate(-7)}
+                  hitSlop={10}
+                  accessibilityLabel="上一周"
+                  style={styles.weekArrow}>
+                  <Ionicons name="chevron-back" size={22} color={night ? '#e5e7eb' : colors.text} />
+                </Pressable>
+              )}
               <Pressable
-                onPress={() => shiftDate(-7)}
-                hitSlop={10}
-                accessibilityLabel="上一周"
-                style={styles.weekArrow}>
-                <Ionicons name="chevron-back" size={22} color={night ? '#e5e7eb' : colors.text} />
-              </Pressable>
-              <Pressable onPress={() => confirmDate(beijingNow())} style={styles.weekCenter}>
+                onPress={() =>
+                  extWeek ? router.push('/timetable-source' as never) : confirmDate(beijingNow())
+                }
+                style={styles.weekCenter}>
                 <Text style={[styles.weekNo, { color: night ? '#f3f4f6' : colors.text }]}>第 {weekNo} 周</Text>
                 <Text
                   style={[
@@ -1225,13 +1238,15 @@ function ClassicScreen() {
                   {weekRange}
                 </Text>
               </Pressable>
-              <Pressable
-                onPress={() => shiftDate(7)}
-                hitSlop={10}
-                accessibilityLabel="下一周"
-                style={styles.weekArrow}>
-                <Ionicons name="chevron-forward" size={22} color={night ? '#e5e7eb' : colors.text} />
-              </Pressable>
+              {!extWeek && (
+                <Pressable
+                  onPress={() => shiftDate(7)}
+                  hitSlop={10}
+                  accessibilityLabel="下一周"
+                  style={styles.weekArrow}>
+                  <Ionicons name="chevron-forward" size={22} color={night ? '#e5e7eb' : colors.text} />
+                </Pressable>
+              )}
             </View>
           </CardWrap>
         </TourTarget>
