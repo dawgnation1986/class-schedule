@@ -84,6 +84,11 @@ export default function TimetableWeekScreen() {
     router.push(`/timetable-ocr?week=${week}` as never);
   }, [router, week]);
 
+  /** 手动编辑这一周已导入的课表 */
+  const goEdit = useCallback(() => {
+    router.push(`/timetable-edit?week=${week}` as never);
+  }, [router, week]);
+
   const makeCurrent = useCallback(() => {
     void setCurrentWeek(week).then((s) => {
       setSemester(s);
@@ -209,6 +214,26 @@ export default function TimetableWeekScreen() {
             {tt ? '重新导入这一周' : '导入这一周的课表'}
           </Text>
         </Pressable>
+
+        {!!tt && (
+          <Pressable
+            onPress={goEdit}
+            style={{
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: 'rgba(37,99,235,0.45)',
+              paddingVertical: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}>
+            <Ionicons name="create-outline" size={18} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '800' }}>
+              手动编辑这一周的课程
+            </Text>
+          </Pressable>
+        )}
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {!isCurrent && (
