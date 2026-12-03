@@ -1,5 +1,5 @@
 /** 课表导入: 图片识别 / Excel / JSON / TXT / CSV → 人工校正 → 写入外部课表 */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -34,7 +35,7 @@ import {
   parseOcrCourses,
   type OcrCourse,
 } from '@/lib/timetable-ocr';
-import { saveWeekTimetable } from '@/lib/timetable-semester';
+import { loadSemester, saveWeekTimetable, setCurrentWeek } from '@/lib/timetable-semester';
 import { buildFormatRules, parseTimetableData } from '@/lib/timetable-data';
 import { parseWorkbookBase64 } from '@/lib/excel-data';
 
@@ -50,7 +51,7 @@ export default function TimetableImportScreen() {
   // 从「第 N 周」详情页进入: 导入结果写入这一周
   const weekNo = Math.max(1, Number(params.week) || 1);
 
-  const [mode, setMode] = useState<'image' | 'data'>('image');
+  const [mode, setMode] = useState<'image' | 'data' | 'manual'>('image');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [dataUri, setDataUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,6 +62,38 @@ export default function TimetableImportScreen() {
   const [pasted, setPasted] = useState('');
   const [dataFile, setDataFile] = useState('');
   const [rulesOpen, setRulesOpen] = useState(false);
+  // 手动录入: 保存后设为当前周(默认开); 首次切到手动录入时载入这一周已有课表以便直接改
+  const [makeCurrent, setMakeCurrent] = useState(true);
+  const [manualLoaded, setManualLoaded] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'manual' || manualLoaded) return;
+    setManualLoaded(true);
+    void loadSemester().then((s) => {
+      const tt = s.weeks.find((w) => w.week === weekNo)?.tt;
+      if (!tt || !tt.rows.length) return;
+      const list: OcrCourse[] = [];
+      tt.rows.forEach((row) => {
+        row.days.forEach((dayCourses, day) => {
+          dayCourses.forEach((c, i) => {
+            list.push({
+              id: `edit-${row.index}-${day}-${i}`,
+              name: c.name,
+              location: c.location,
+              teacher: c.teacher,
+              weeks: c.weeks ?? '',
+              day,
+              period: row.period,
+            });
+          });
+        });
+      });
+      if (list.length) {
+        setCourses(list);
+        setVia(`第 ${weekNo} 周已导入的课表`);
+      }
+    });
+  }, [mode, manualLoaded, weekNo]);
 
   const pickImage = useCallback(async () => {
     try {
@@ -220,7 +253,9 @@ export default function TimetableImportScreen() {
       setImporting(true);
       try {
         const tt = buildTimetableFromCourses(list);
-        const state = await saveWeekTimetable(weekNo, tt);
+        const state0 = await saveWeekTimetable(weekNo, tt);
+        const state =
+          makeCurrent && state0.currentWeek !== weekNo ? await setCurrentWeek(weekNo) : state0;
         // 数据源由「课表数据设置」的开关控制, 导入本身不改数据源
         const external = getScheduleSource() === 'external';
         const isCurrent = state.currentWeek === weekNo;
@@ -246,7 +281,7 @@ export default function TimetableImportScreen() {
         setImporting(false);
       }
     },
-    [router, weekNo],
+    [makeCurrent, router, weekNo],
   );
 
   const onImport = useCallback(() => {
@@ -274,7 +309,7 @@ export default function TimetableImportScreen() {
     },
   ];
 
-  const tab = (key: 'image' | 'data', label: string, icon: string) => (
+  const tab = (key: 'image' | 'data' | 'manual', label: string, icon: string) => (
     <Pressable
       onPress={() => {
         setMode(key);
@@ -316,6 +351,7 @@ export default function TimetableImportScreen() {
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {tab('image', '图片识别', 'scan-outline')}
             {tab('data', '数据文件 / 粘贴', 'document-attach-outline')}
+            {tab('manual', '手动录入', 'create-outline')}
           </View>
         </GlassCard>
 
@@ -356,7 +392,7 @@ export default function TimetableImportScreen() {
               识别在云端完成，图片会上传到 OCR 服务；主站登录页的 OCR 设置里填了百度 AK/SK 会更准。
             </Text>
           </GlassCard>
-        ) : (
+        ) : mode === 'data' ? (
           <GlassCard style={styles.card}>
             <Pressable
               onPress={() => void pickDataFile()}
@@ -406,6 +442,28 @@ export default function TimetableImportScreen() {
               </Pressable>
             </View>
           </GlassCard>
+        ) : (
+          <GlassCard style={styles.card}>
+            <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>手动录入这一周的课程</Text>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              直接在下面填课程名、星期、节次，可增删改；保存后写入「第 {weekNo} 周」，已存在的周课表会被覆盖。
+            </Text>
+            <Pressable
+              onPress={addBlank}
+              style={[styles.addBtn, { borderColor: 'rgba(128,128,128,0.35)', marginTop: 10 }]}>
+              <Ionicons name="add" size={16} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontSize: 13 }}>添加一门课程</Text>
+            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontSize: 12.5 }}>保存后设为当前周</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 10.5, marginTop: 2 }}>
+                  课表页 / 小组件 / 上课提醒立即使用这份课表
+                </Text>
+              </View>
+              <Switch value={makeCurrent} onValueChange={setMakeCurrent} />
+            </View>
+          </GlassCard>
         )}
 
         {!!error && (
@@ -414,12 +472,13 @@ export default function TimetableImportScreen() {
           </View>
         )}
 
-        {!error && !!via && courses.length > 0 && (
+        {!error && mode !== 'manual' && !!via && courses.length > 0 && (
           <Text style={[styles.via, { color: colors.textSecondary }]}>已从 {via} 读取，请核对下面的结果</Text>
         )}
 
-        <GlassCard style={styles.card}>
-          <Pressable onPress={() => setRulesOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {mode !== 'manual' && (
+          <GlassCard style={styles.card}>
+            <Pressable onPress={() => setRulesOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="help-circle-outline" size={17} color={colors.primary} />
             <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', flex: 1 }}>数据格式规则</Text>
             <Text style={{ color: colors.primary, fontSize: 12 }}>{rulesOpen ? '收起 ▲' : '展开 ▼'}</Text>
@@ -443,12 +502,13 @@ export default function TimetableImportScreen() {
             </View>
           )}
         </GlassCard>
+        )}
 
         {courses.length > 0 && (
           <>
             <View style={styles.resultHead}>
               <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>
-                识别结果 · {courses.length} 门
+                 {mode === 'manual' ? `第 ${weekNo} 周课程` : '识别结果'} · {courses.length} 门
               </Text>
               <Text style={{ color: colors.textSecondary, fontSize: 11 }}>点字段可直接修改</Text>
             </View>
@@ -537,7 +597,7 @@ export default function TimetableImportScreen() {
               style={[styles.importBtn, { opacity: importing ? 0.6 : 1 }]}>
               {importing && <ActivityIndicator size="small" color="#fff" />}
               <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
-                {importing ? '正在导入…' : `导入到第 ${weekNo} 周`}
+                {importing ? '正在保存…' : mode === 'manual' ? `保存到第 ${weekNo} 周` : `导入到第 ${weekNo} 周`}
               </Text>
             </Pressable>
             <Text style={[styles.note, { color: colors.textSecondary }]}>
