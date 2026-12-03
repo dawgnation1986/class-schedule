@@ -49,7 +49,7 @@ import { NovaTimetable } from '@/components/timetable-nova';
 import { getExams, type ExamInfo } from '@/lib/school-data';
 import { daysUntil, loadCountdowns, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
-import { currentWeekTimetable, loadSemester } from '@/lib/timetable-semester';
+import { currentWeekTimetable, loadSemester, setCurrentWeek } from '@/lib/timetable-semester';
 import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
 
 const WEEK_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -580,6 +580,27 @@ function ClassicScreen() {
     [confirmDate],
   );
 
+  /** 外置课表: 切换到上一周 / 下一周(按已添加的周次顺序) */
+  const shiftExtWeek = useCallback(async (delta: number) => {
+    const sem = await loadSemester();
+    const idx = sem.weeks.findIndex((w) => w.week === sem.currentWeek);
+    const target = sem.weeks[(idx < 0 ? 0 : idx) + delta];
+    if (!target) return;
+    if (!target.tt) {
+      Alert.alert(`第 ${target.week} 周还没有课表`, '点底部「第 N 周」进入周次管理，给这一周导入或手动录入课表。');
+      return;
+    }
+    const s = await setCurrentWeek(target.week);
+    setExtWeek({ week: s.currentWeek, total: s.weeks.length });
+    setImported(true);
+    setTimetable(target.tt);
+    setError(null);
+    // 切周后同步小组件与上课提醒, 否则它们还停在旧的一周
+    void saveTimetableCache(target.tt, weekKeyOf(beijingNow())).catch(() => {});
+    void scheduleClassReminders(target.tt).catch(() => {});
+    void refreshWidgets().catch(() => {});
+  }, []);
+
   /** 退出临时查看, 回到"我的班级" */
   const exitTemp = useCallback(() => {
     setTempOverride(null);
@@ -895,10 +916,10 @@ function ClassicScreen() {
           <Pressable onPress={() => shiftDate(1)} style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement }]}>
             <Text style={{ color: colors.text, fontSize: 13 }}>后一天</Text>
           </Pressable>
-          <Pressable onPress={() => shiftDate(-7)} style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement }]}>
+          <Pressable onPress={() => (extWeek ? void shiftExtWeek(-1) : shiftDate(-7))} style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement }]}>
             <Text style={{ color: colors.text, fontSize: 13 }}>上一周</Text>
           </Pressable>
-          <Pressable onPress={() => shiftDate(7)} style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement }]}>
+          <Pressable onPress={() => (extWeek ? void shiftExtWeek(1) : shiftDate(7))} style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement }]}>
             <Text style={{ color: colors.text, fontSize: 13 }}>下一周</Text>
           </Pressable>
           <Pressable onPress={shareSchedule} style={[styles.dayBtn, glassBorder(), { backgroundColor: btnBg() ?? colors.backgroundElement }]}>
@@ -1187,15 +1208,13 @@ function ClassicScreen() {
             ]}>
             <GlassSurface radius={16} />
             <View style={styles.weekNav}>
-              {!extWeek && (
-                <Pressable
-                  onPress={() => shiftDate(-7)}
-                  hitSlop={10}
-                  accessibilityLabel="上一周"
-                  style={styles.weekArrow}>
-                  <Ionicons name="chevron-back" size={22} color={night ? '#e5e7eb' : colors.text} />
-                </Pressable>
-              )}
+              <Pressable
+                onPress={() => (extWeek ? void shiftExtWeek(-1) : shiftDate(-7))}
+                hitSlop={10}
+                accessibilityLabel="上一周"
+                style={styles.weekArrow}>
+                <Ionicons name="chevron-back" size={22} color={night ? '#e5e7eb' : colors.text} />
+              </Pressable>
               <Pressable
                 onPress={() =>
                   extWeek ? router.push('/timetable-source' as never) : confirmDate(beijingNow())
@@ -1210,15 +1229,13 @@ function ClassicScreen() {
                   {weekRange}
                 </Text>
               </Pressable>
-              {!extWeek && (
-                <Pressable
-                  onPress={() => shiftDate(7)}
-                  hitSlop={10}
-                  accessibilityLabel="下一周"
-                  style={styles.weekArrow}>
-                  <Ionicons name="chevron-forward" size={22} color={night ? '#e5e7eb' : colors.text} />
-                </Pressable>
-              )}
+              <Pressable
+                onPress={() => (extWeek ? void shiftExtWeek(1) : shiftDate(7))}
+                hitSlop={10}
+                accessibilityLabel="下一周"
+                style={styles.weekArrow}>
+                <Ionicons name="chevron-forward" size={22} color={night ? '#e5e7eb' : colors.text} />
+              </Pressable>
             </View>
           </CardWrap>
         </TourTarget>
