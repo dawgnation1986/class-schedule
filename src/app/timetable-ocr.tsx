@@ -1,4 +1,4 @@
-/** 课表导入: 图片识别 / JSON / TXT / CSV → 人工校正 → 写入外部课表 */
+/** 课表导入: 图片识别 / Excel / JSON / TXT / CSV → 人工校正 → 写入外部课表 */
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -36,6 +36,7 @@ import {
 } from '@/lib/timetable-ocr';
 import { saveWeekTimetable } from '@/lib/timetable-semester';
 import { buildFormatRules, parseTimetableData } from '@/lib/timetable-data';
+import { parseWorkbookBase64 } from '@/lib/excel-data';
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -106,6 +107,17 @@ export default function TimetableImportScreen() {
     }
   }, [busy, dataUri]);
 
+  /** 统一的解析结果落地 */
+  const applyCourseList = useCallback((list: OcrCourse[], from: string) => {
+    setCourses(list);
+    setError(null);
+    setVia(from);
+    const missing = list.filter((c) => c.day == null || !c.period).length;
+    if (missing > 0) {
+      Alert.alert('导入完成，还需补齐', `有 ${missing} 门课缺少星期或节次，请在下面补全后导入。`);
+    }
+  }, []);
+
   /** 把解析结果转成可编辑课程 */
   const applyData = useCallback((text: string, from: string) => {
     const r = parseTimetableData(text);
@@ -122,27 +134,51 @@ export default function TimetableImportScreen() {
       day: c.day,
       period: c.period,
     }));
-    setCourses(list);
-    setError(null);
-    setVia(from);
-    const missing = list.filter((c) => c.day == null || !c.period).length;
-    if (missing > 0) {
-      Alert.alert('导入完成，还需补齐', `有 ${missing} 门课缺少星期或节次，请在下面补全后导入。`);
-    }
-  }, []);
+    applyCourseList(list, from);
+  }, [applyCourseList]);
 
   const pickDataFile = useCallback(async () => {
     try {
       const r = await DocumentPicker.getDocumentAsync({
-        type: ['application/json', 'text/plain', 'text/csv', 'text/comma-separated-values', '*/*'],
+        type: [
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/json',
+          'text/plain',
+          'text/csv',
+          'text/comma-separated-values',
+          '*/*',
+        ],
         copyToCacheDirectory: true,
       });
       if (r.canceled) return;
       const asset = r.assets?.[0];
       if (!asset) return;
       const name = asset.name ?? '课表数据';
-      if (/\.(xlsx|xls|pptx|ppt|png|jpe?g|webp)$/i.test(name)) {
-        setError('Excel 请先在表格软件里「另存为 CSV」再导入；图片请切到「图片识别」。');
+      if (/\.(pptx?|png|jpe?g|webp)$/i.test(name)) {
+        setError('PPT / 图片请先转成 Excel、CSV，或切到「图片识别」。');
+        return;
+      }
+      if (/\.(xlsx|xls)$/i.test(name)) {
+        const b64 = await FileSystem.readAsStringAsync(asset.uri, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        const res = parseWorkbookBase64(b64);
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        const list: OcrCourse[] = res.courses.map((c, i) => ({
+          id: `xlsx-${Date.now()}-${i}`,
+          name: c.name,
+          location: c.location,
+          teacher: c.teacher,
+          weeks: c.weeks,
+          day: c.day,
+          period: c.period,
+        }));
+        setDataFile(`${name} · ${res.sheet}`);
+        applyCourseList(list, `${name}（${res.sheet}）`);
         return;
       }
       const text = await FileSystem.readAsStringAsync(asset.uri, {
@@ -152,9 +188,9 @@ export default function TimetableImportScreen() {
       setPasted(text.slice(0, 20000));
       applyData(text, name);
     } catch {
-      Alert.alert('读取失败', '无法读取这个文件，请确认是 UTF-8 编码的 JSON / TXT / CSV');
+      Alert.alert('读取失败', '无法读取这个文件，请确认是未加密的 Excel / UTF-8 编码的 JSON / TXT / CSV');
     }
-  }, [applyData]);
+  }, [applyCourseList, applyData]);
 
   const update = useCallback((id: string, patch: Partial<OcrCourse>) => {
     setCourses((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
@@ -327,7 +363,7 @@ export default function TimetableImportScreen() {
               style={[styles.pickBox, { borderColor: 'rgba(128,128,128,0.35)', height: 118 }]}>
               <Ionicons name="document-attach-outline" size={30} color={colors.textSecondary} />
               <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 8 }}>
-                {dataFile || '选择 JSON / TXT / CSV 文件'}
+                {dataFile || '选择 Excel / JSON / TXT / CSV 文件'}
               </Text>
               <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
                 也可以把内容粘贴到下面
