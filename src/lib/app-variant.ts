@@ -13,6 +13,9 @@ export const APP_BACKUP_PREFIX = '课表备份';
 /** 展示用名称 */
 export const APP_VARIANT_LABEL = '完整版';
 
+/** 跨版本恢复开关(默认关闭): 打开后允许恢复另一版本的备份, 只恢复本版本支持的项 */
+export const CROSS_RESTORE_KEY = 'cloud.cross-restore';
+
 /** 完整版 / 知叙课表 的中文名 */
 export function variantLabel(v: string | null | undefined): string {
   if (v === 'zhixu') return '知叙课表（精简版）';

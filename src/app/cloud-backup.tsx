@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -18,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -28,6 +30,12 @@ import { SuperGlassPill } from '@/components/super-glass';
 import { useBgSetting, usePageBackground } from '@/lib/background';
 import { loadProfile, type UserProfile } from '@/lib/profile';
 import { BACKUP_SECTIONS, exportBackup, importBackup } from '@/lib/backup';
+import {
+  APP_VARIANT,
+  APP_VARIANT_LABEL,
+  CROSS_RESTORE_KEY,
+  variantLabel,
+} from '@/lib/app-variant';
 import { loadSettings } from '@/lib/settings';
 import { loadAccount } from '@/lib/account';
 import {
@@ -92,6 +100,12 @@ export default function CloudBackupScreen() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
+  // 跨版本恢复: 默认关闭, 打开后可看到并恢复另一版本的备份(只恢复本版本支持的项)
+  const [crossRestore, setCrossRestore] = useState(false);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(CROSS_RESTORE_KEY).then((v) => setCrossRestore(v === '1'));
+  }, []);
 
   // 备份内容以本机清单为准: 即使官网配置没更新, 也能备份全部设置(含主站账号/OCR/引导状态)
   const sections = BACKUP_SECTIONS;
@@ -191,6 +205,22 @@ export default function CloudBackupScreen() {
     }
   }, [refreshing]);
 
+  const toggleCross = useCallback(
+    async (on: boolean) => {
+      setCrossRestore(on);
+      void AsyncStorage.setItem(CROSS_RESTORE_KEY, on ? '1' : '0');
+      // 重新拉列表: 打开后能看到另一版本的备份
+      try {
+        const r = await cloudList();
+        setSession((prev) => (prev ? { ...prev, user: r.user } : prev));
+        setBackups(r.backups);
+      } catch {
+        // 拉取失败不影响开关本身
+      }
+    },
+    [],
+  );
+
   const doBackup = useCallback(async () => {
     if (busy || !config) return;
     if (!selected.length) {
@@ -218,9 +248,12 @@ export default function CloudBackupScreen() {
   }, [busy, config, selected, backupName, appVersion]);
 
   const doRestore = useCallback((b: CloudBackupMeta) => {
+    const crossVariant = !!b.variant && b.variant !== APP_VARIANT;
     Alert.alert(
       '恢复备份',
-      `将用「${b.name}」（${new Date(b.at).toLocaleString('zh-CN')}）覆盖本机对应设置，其他设置保持不变。确定继续吗？`,
+      crossVariant
+        ? `这是「${variantLabel(b.variant)}」的备份。将只恢复「${APP_VARIANT_LABEL}」支持的项，另一版独有的设置会被忽略，确定继续吗？`
+        : `将用「${b.name}」（${new Date(b.at).toLocaleString('zh-CN')}）覆盖本机对应设置，其他设置保持不变。确定继续吗？`,
       [
         { text: '取消', style: 'cancel' },
         {
@@ -530,6 +563,15 @@ export default function CloudBackupScreen() {
                   <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
                     头像会自动随备份上传，官网会员中心与网页端会显示 App 里的头像。
                   </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>允许跨版本恢复</Text>
+                      <Text style={{ color: colors.textSecondary, fontSize: 10.5, marginTop: 2, lineHeight: 16 }}>
+                        默认关闭。打开后可看到并恢复知叙课表的备份，只恢复「{APP_VARIANT_LABEL}」支持的项，精简版没有的设置会被忽略。
+                      </Text>
+                    </View>
+                    <Switch value={crossRestore} onValueChange={(v) => void toggleCross(v)} />
+                  </View>
                   <View style={styles.chipWrap}>
                     {sections.map((s) => {
                       const on = selected.includes(s.key);
@@ -602,6 +644,7 @@ export default function CloudBackupScreen() {
                             <Text style={{ color: colors.textSecondary, fontSize: 11.5, marginTop: 3 }}>
                               {new Date(b.at.replace(' ', 'T')).toLocaleString('zh-CN')} · {formatSize(b.size)}
                               {b.appVersion ? ` · v${b.appVersion}` : ''}
+                              {b.variant && b.variant !== APP_VARIANT ? ` · ${variantLabel(b.variant)}` : ''}
                             </Text>
                           </View>
                           <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />

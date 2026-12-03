@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getSiteUrl } from '@/lib/site';
-import { APP_VARIANT, type AppVariant } from '@/lib/app-variant';
+import { APP_VARIANT, CROSS_RESTORE_KEY, type AppVariant } from '@/lib/app-variant';
 
 export type CloudUser = {
   id: string;
@@ -139,7 +139,8 @@ export async function cloudLogin(account: string, password: string): Promise<Clo
 export async function cloudList(): Promise<{ user: CloudUser; backups: CloudBackupMeta[] }> {
   const s = await getCloudSession();
   if (!s) throw new Error('请先登录');
-  const j = await call('list', { token: s.token, variant: APP_VARIANT });
+  const cross = (await AsyncStorage.getItem(CROSS_RESTORE_KEY).catch(() => null)) === '1';
+  const j = await call('list', { token: s.token, variant: APP_VARIANT, cross: cross ? 1 : 0 });
   const user = j.user ?? s.user;
   if (j.user) await setSession({ ...s, user: j.user });
   return { user, backups: j.backups ?? [] };
@@ -178,7 +179,8 @@ export async function cloudUpload(name: string, data: BackupPayload): Promise<Cl
 export async function cloudDownload(id: string): Promise<Record<string, unknown>> {
   const s = await getCloudSession();
   if (!s) throw new Error('请先登录');
-  const j = await call('download', { token: s.token, id, variant: APP_VARIANT });
+  const cross = (await AsyncStorage.getItem(CROSS_RESTORE_KEY).catch(() => null)) === '1';
+  const j = await call('download', { token: s.token, id, variant: APP_VARIANT, cross: cross ? 1 : 0 });
   if (!j.backup) throw new Error('备份内容为空');
   return j.backup;
 }

@@ -14,6 +14,7 @@ import { reloadScheduleSource } from '@/lib/schedule-source';
 import {
   APP_BACKUP_PREFIX,
   APP_VARIANT,
+  CROSS_RESTORE_KEY,
   inferVariant,
   normalizeVariant,
   variantLabel,
@@ -256,12 +257,16 @@ export async function importBackup(
     normalizeVariant(j.summary?.variant) ??
     inferVariant(j.appVersion ?? j.summary?.appVersion);
   if (sourceVariant && sourceVariant !== APP_VARIANT) {
-    return {
-      ok: false,
-      error: `这是「${variantLabel(sourceVariant)}」的备份，当前是「${variantLabel(
-        APP_VARIANT,
-      )}」，两版备份相互隔离，请到对应版本里恢复。`,
-    };
+    // 默认隔离; 用户显式打开「允许跨版本恢复」后放行, 下面只写本版本支持的键
+    const cross = await AsyncStorage.getItem(CROSS_RESTORE_KEY).catch(() => null);
+    if (cross !== '1') {
+      return {
+        ok: false,
+        error: `这是「${variantLabel(sourceVariant)}」的备份，当前是「${variantLabel(
+          APP_VARIANT,
+        )}」，两版备份相互隔离。可在云备份页打开「允许跨版本恢复」后重试（只恢复本版本支持的项）。`,
+      };
+    }
   }
   const pairs: [string, string][] = [];
   let skipped = 0;
