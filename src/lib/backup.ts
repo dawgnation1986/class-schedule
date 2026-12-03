@@ -11,6 +11,14 @@ import { loadSettings } from '@/lib/settings';
 import { getCloudSession } from '@/lib/cloud';
 import { resetCaptchaOcrCache } from '@/lib/captcha-ocr';
 import { reloadScheduleSource } from '@/lib/schedule-source';
+import {
+  APP_BACKUP_PREFIX,
+  APP_VARIANT,
+  inferVariant,
+  normalizeVariant,
+  variantLabel,
+  type AppVariant,
+} from '@/lib/app-variant';
 
 /** 备份项: 键值 + 展示用名称(设置页导出摘要按此分组) */
 export const BACKUP_SECTIONS: { key: string; label: string }[] = [
@@ -107,6 +115,8 @@ export type BackupSummary = {
   version: number;
   at: string;
   appVersion?: string;
+  /** 备份所属版本: 完整版 / 知叙课表(精简版) */
+  variant?: AppVariant;
   /** 实际写入的配置项名称 */
   sections: string[];
 };
@@ -116,6 +126,8 @@ export type BackupData = {
   version: number;
   at: string;
   appVersion?: string;
+  /** 备份所属版本, 与当前 App 不一致时拒绝恢复 */
+  variant?: AppVariant;
   summary?: BackupSummary;
   kv: Record<string, string | null>;
 };
@@ -149,11 +161,13 @@ export async function exportBackup(keys?: string[]): Promise<string> {
     version: 2,
     at: new Date().toISOString(),
     appVersion: Constants.expoConfig?.version ?? '',
+    variant: APP_VARIANT,
     summary: {
       classLabel: settings ? `${settings.xbLabel} ${settings.zyLabel} ${settings.bjLabel}` : undefined,
       version: 2,
       at: new Date().toISOString(),
       appVersion: Constants.expoConfig?.version ?? '',
+      variant: APP_VARIANT,
       sections,
     },
     kv,
@@ -169,7 +183,7 @@ export async function backupFileName(): Promise<string> {
   const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const time = `${pad(now.getHours())}${pad(now.getMinutes())}`;
   const cls = (settings?.bjLabel ?? '').replace(/[\\/:*?"<>|\s]/g, '');
-  return `课表备份${cls ? `-${cls}` : ''}-${day}_${time}.json`;
+  return `${APP_BACKUP_PREFIX}${cls ? `-${cls}` : ''}-${day}_${time}.json`;
 }
 
 /** 导出备份并保存到手机 /Class/备份 文件夹 */
@@ -195,6 +209,11 @@ export function summarizeBackup(text: string): BackupSummary | null {
       version: Number(j.version) || 1,
       at: j.at ?? j.summary?.at ?? '',
       appVersion: j.appVersion ?? j.summary?.appVersion,
+      variant:
+        normalizeVariant(j.variant) ??
+        normalizeVariant(j.summary?.variant) ??
+        inferVariant(j.appVersion ?? j.summary?.appVersion) ??
+        undefined,
       sections,
     };
   } catch {
@@ -230,6 +249,19 @@ export async function importBackup(
   }
   if (!j || j.app !== 'class-schedule-backup' || typeof j.kv !== 'object' || j.kv === null) {
     return { ok: false, error: '不是本应用导出的备份文件' };
+  }
+  // 完整版与知叙课表共用账号, 但本地备份必须隔离: 拒绝另一版本的备份文件
+  const sourceVariant =
+    normalizeVariant(j.variant) ??
+    normalizeVariant(j.summary?.variant) ??
+    inferVariant(j.appVersion ?? j.summary?.appVersion);
+  if (sourceVariant && sourceVariant !== APP_VARIANT) {
+    return {
+      ok: false,
+      error: `这是「${variantLabel(sourceVariant)}」的备份，当前是「${variantLabel(
+        APP_VARIANT,
+      )}」，两版备份相互隔离，请到对应版本里恢复。`,
+    };
   }
   const pairs: [string, string][] = [];
   let skipped = 0;

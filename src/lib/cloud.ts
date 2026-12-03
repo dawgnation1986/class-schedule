@@ -2,6 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getSiteUrl } from '@/lib/site';
+import { APP_VARIANT, type AppVariant } from '@/lib/app-variant';
 
 export type CloudUser = {
   id: string;
@@ -23,6 +24,8 @@ export type CloudBackupMeta = {
   size: number;
   sections: string[];
   appVersion: string;
+  /** 备份所属版本(完整版 / 知叙课表), 官网按此隔离 */
+  variant?: AppVariant;
 };
 
 export type CloudSection = { key: string; label: string };
@@ -136,7 +139,7 @@ export async function cloudLogin(account: string, password: string): Promise<Clo
 export async function cloudList(): Promise<{ user: CloudUser; backups: CloudBackupMeta[] }> {
   const s = await getCloudSession();
   if (!s) throw new Error('请先登录');
-  const j = await call('list', { token: s.token });
+  const j = await call('list', { token: s.token, variant: APP_VARIANT });
   const user = j.user ?? s.user;
   if (j.user) await setSession({ ...s, user: j.user });
   return { user, backups: j.backups ?? [] };
@@ -167,7 +170,7 @@ export type BackupPayload = {
 export async function cloudUpload(name: string, data: BackupPayload): Promise<CloudBackupMeta[]> {
   const s = await getCloudSession();
   if (!s) throw new Error('请先登录');
-  const j = await call('upload', { token: s.token, name, data });
+  const j = await call('upload', { token: s.token, name, variant: APP_VARIANT, data });
   if (j.user) await setSession({ ...s, user: j.user });
   return j.backups ?? [];
 }
@@ -175,7 +178,7 @@ export async function cloudUpload(name: string, data: BackupPayload): Promise<Cl
 export async function cloudDownload(id: string): Promise<Record<string, unknown>> {
   const s = await getCloudSession();
   if (!s) throw new Error('请先登录');
-  const j = await call('download', { token: s.token, id });
+  const j = await call('download', { token: s.token, id, variant: APP_VARIANT });
   if (!j.backup) throw new Error('备份内容为空');
   return j.backup;
 }
@@ -183,14 +186,14 @@ export async function cloudDownload(id: string): Promise<Record<string, unknown>
 export async function cloudRename(id: string, name: string): Promise<CloudBackupMeta[]> {
   const s = await getCloudSession();
   if (!s) throw new Error('请先登录');
-  const j = await call('rename', { token: s.token, id, name });
+  const j = await call('rename', { token: s.token, id, name, variant: APP_VARIANT });
   return j.backups ?? [];
 }
 
 export async function cloudDelete(id: string): Promise<CloudBackupMeta[]> {
   const s = await getCloudSession();
   if (!s) throw new Error('请先登录');
-  const j = await call('delete', { token: s.token, id });
+  const j = await call('delete', { token: s.token, id, variant: APP_VARIANT });
   if (j.user) await setSession({ ...s, user: j.user });
   return j.backups ?? [];
 }
