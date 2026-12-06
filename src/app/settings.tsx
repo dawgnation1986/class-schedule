@@ -42,6 +42,7 @@ import { checkUpdate, currentVersion, type UpdateInfo } from '@/lib/updates';
 import { openAutoStartSettings, openBatteryWhitelist } from '@/lib/autostart';
 import { setSuperGlass } from '@/lib/super-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
+import { saveUiMode } from '@/lib/ui-mode';
 import { useMinimalMode } from '@/hooks/use-minimal-mode';
 
 type FieldKey = 'xb' | 'zy' | 'bj';
@@ -55,10 +56,10 @@ export default function SettingsScreen() {
   const scheme = useColorScheme();
   const colors = useTheme(); // 墨夜模式下返回深色配色
   const pageBg = usePageBackground(colors);
-  // 控件全透明模式: 设了背景图且开启开关 → 按钮/卡片只留文字 + 1px 外轮廓
+  // 控件全透明模式: 设了背景图或液态玻璃界面 → 按钮/卡片只留 1px 外轮廓
   const bgSetting = useBgSetting();
-  const glass = !!bgSetting.ctrl;
   const uiMode = useUiMode();
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
   const glassLine =
     scheme === 'dark' ? 'rgba(255,255,255,0.40)' : uiMode === 'glass' ? GLASS_LINE : 'rgba(0,0,0,0.30)';
   const glassBorder = (active = false) =>
@@ -238,7 +239,7 @@ export default function SettingsScreen() {
                       : colors.backgroundElement,
                 },
               ]}>
-              <GlassSurface radius={10} />
+              <GlassSurface radius={999} pill />
               <Text style={{ color: colors.text, fontWeight: queryType === t.value ? '700' : '400' }}>
                 {t.label}
               </Text>
@@ -263,7 +264,7 @@ export default function SettingsScreen() {
               glassBorder(!!ready),
               { backgroundColor: glass ? (ready ? 'rgba(37,99,235,0.15)' : 'transparent') : ready ? colors.primary : colors.backgroundElement },
             ]}>
-            <GlassSurface radius={12} />
+            <GlassSurface radius={999} pill />
             {busy ? (
               <ActivityIndicator color={colors.text} />
             ) : (
@@ -285,7 +286,12 @@ export default function SettingsScreen() {
         <CardWrap style={cardStyle(styles.guideCard)}>
           <GlassSurface radius={12} />
           <Pressable
-            onPress={() => setSuperGlass(!superGlass)}
+            onPress={() => {
+              const next = !superGlass;
+              setSuperGlass(next);
+              // 开启时自动切到液态玻璃界面, 否则原版界面没有可折射的背景, 看不出材质
+              if (next && uiMode !== 'glass') void saveUiMode('glass');
+            }}
             style={({ pressed }) => [styles.guideRow, pressed && { opacity: 0.6 }]}>
             <View style={[styles.guideIcon, { backgroundColor: '#6366f1' }]}>
               <Ionicons name="sparkles" size={19} color="#fff" />
@@ -293,14 +299,14 @@ export default function SettingsScreen() {
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>SuperGlass 全局液态玻璃</Text>
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                卡片、控件、弹窗、下拉与返回键统一使用原生液态玻璃材质(需液态玻璃界面)
+                卡片、控件、弹窗、下拉与返回键统一使用原生液态玻璃材质（开启后自动切到液态玻璃界面）
               </Text>
             </View>
             <View
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 4,
-                borderRadius: 11,
+                borderRadius: 999,
                 backgroundColor: superGlass ? '#2563EB' : 'rgba(120,120,128,0.20)',
               }}>
               <Text style={{ color: superGlass ? '#fff' : colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
@@ -453,8 +459,8 @@ const styles = StyleSheet.create({
   modalBox: { borderRadius: 14, overflow: 'hidden' },
   optionRow: { paddingHorizontal: 18, paddingVertical: 14 },
   typeRow: { flexDirection: 'row', gap: Spacing.two, marginBottom: Spacing.three },
-  typeBtn: { flex: 1, borderRadius: 10, padding: 12, gap: 2 },
-  saveBtn: { borderRadius: 12, alignItems: 'center', paddingVertical: 15, marginTop: Spacing.one },
+  typeBtn: { flex: 1, borderRadius: 999, padding: 12, gap: 2 },
+  saveBtn: { borderRadius: 999, alignItems: 'center', paddingVertical: 15, marginTop: Spacing.one },
   updateCard: { borderRadius: 12, padding: Spacing.two, marginTop: Spacing.three, gap: 6 },
   guideCard: { borderRadius: 12, padding: Spacing.two, marginTop: Spacing.three, gap: 4 },
   guideRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },

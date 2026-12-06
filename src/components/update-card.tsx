@@ -24,8 +24,8 @@ export function UpdateCard({ colors }: { colors: Palette }) {
   const scheme = useColorScheme();
   const bgSetting = useBgSetting();
   // 控件全透明模式: 与各页面一致, 卡片只留文字 + 1px 外轮廓
-  const glass = !!bgSetting.ctrl;
   const uiMode = useUiMode();
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
   const glassLine =
     uiMode === 'glass'
       ? GLASS_LINE

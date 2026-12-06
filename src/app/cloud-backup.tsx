@@ -64,10 +64,10 @@ export default function CloudBackupScreen() {
   const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
   const pageBg = usePageBackground(colors);
   const bgSetting = useBgSetting();
-  // 跟随「控件透明」设置: 与其他页面一致, 卡片只留 1px 描边并透出背景图
-  const glass = !!bgSetting.ctrl;
-  const glassLine = glass ? GLASS_LINE : scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
+  // 跟随「控件透明」设置: 与其他页面一致, 卡片只留 1px 描边并透出背景图(液态玻璃界面同样透明)
   const uiMode = useUiMode();
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
+  const glassLine = glass ? GLASS_LINE : scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
   const night = uiMode === 'night';
   const CardWrap: ElementType = night ? NightCard : View;
   const cardStyle = (base: ViewStyle | ViewStyle[]): StyleProp<ViewStyle> =>

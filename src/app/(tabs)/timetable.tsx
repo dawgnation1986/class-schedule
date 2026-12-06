@@ -366,9 +366,9 @@ function ClassicScreen() {
   const colors = useTheme(); // 墨夜模式下返回深色配色
   const pageBg = usePageBackground(colors);
   const bgSetting = useBgSetting();
-  // 控件全透明模式: 设了背景图且开启开关 → 按钮/卡片/表格只留文字 + 1px 外轮廓
-  const glass = !!bgSetting.ctrl;
   const uiMode = useUiMode();
+  // 控件全透明模式: 设了背景图或液态玻璃界面 → 按钮/卡片/表格只留 1px 外轮廓
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
   const glassReserve = useGlassTabReserve();
   const night = uiMode === 'night';
   const glassLine =

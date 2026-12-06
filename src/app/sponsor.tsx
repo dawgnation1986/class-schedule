@@ -20,9 +20,9 @@ export default function SponsorScreen() {
   const colors = useTheme();
   const pageBg = usePageBackground(colors);
   const bgSetting = useBgSetting();
-  const glass = !!bgSetting.ctrl;
-  const glassLine = GLASS_LINE;
   const uiMode = useUiMode();
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
+  const glassLine = GLASS_LINE;
   const night = uiMode === 'night';
   const router = useRouter();
 

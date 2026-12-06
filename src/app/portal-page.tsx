@@ -8,6 +8,7 @@ import type { WebViewNavigation } from 'react-native-webview';
 import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
 import { Colors, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useInjectMode } from '@/hooks/use-inject-mode';
 import { fetchPortalHtml, getPortalCookie, PORTAL_SITE } from '@/lib/portal';
 
 /** 页面是否是登录页(会话失效) */
@@ -200,6 +201,152 @@ table td input[type="submit"], table td input[type="button"], table td button {
 a { -webkit-touch-callout: none; }
 `;
 
+/** 液态玻璃皮肤: 在结构优化皮肤之上再覆盖一层 glassmorphism
+ *  - 流光背景(固定渐变 + 缓慢漂移的光斑)
+ *  - 卡片/表格/表单/弹窗统一为厚玻璃: 半透明 + backdrop-filter 模糊 + 顶部高光 + 外描边
+ *  - 按钮/输入框/分页/信息标签一律胶囊圆角, 与 App 底栏 tab 同款胶囊玻璃 */
+const GLASS_SKIN_CSS = `
+html { background: #e9effb; }
+body {
+  background-color: #edf2fd;
+  background-image:
+    radial-gradient(closest-side, rgba(59,130,246,.30), rgba(59,130,246,0) 100%),
+    radial-gradient(closest-side, rgba(147,197,253,.42), rgba(147,197,253,0) 100%),
+    radial-gradient(closest-side, rgba(196,181,253,.34), rgba(196,181,253,0) 100%);
+  background-repeat: no-repeat;
+  background-size: 95% 72%, 82% 66%, 100% 78%;
+  background-position: 0% 0%, 100% 0%, 50% 100%;
+  background-attachment: fixed;
+  color: #16233a;
+}
+/* 缓慢漂移的极光: 直接推移固定背景的渐变位置(不用额外 DOM, 不盖住内容) */
+@keyframes lg-drift {
+  0% { background-position: 0% 0%, 100% 0%, 50% 100%; }
+  100% { background-position: 8% 6%, 92% 8%, 44% 92%; }
+}
+body { animation: lg-drift 24s ease-in-out infinite alternate; }
+
+/* --- 厚玻璃面板: 表格卡片 / 提示卡 / 文件盒 / 排名卡 / 下拉 --- */
+.tbl-wrap, .msg-card, .file-box, .dropdown-menu, .rank-card, .skin-form {
+  background: linear-gradient(180deg, rgba(255,255,255,.56), rgba(255,255,255,.34)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.75) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 10px 28px rgba(30,64,175,.10), inset 0 1px 0 rgba(255,255,255,.92) !important;
+}
+.skin-form { padding: 12px 14px !important; margin: 10px 0 14px !important; }
+.msg-card { border-left: 3px solid rgba(148,163,184,.75) !important; }
+table { background: transparent !important; }
+table td, table th { border-bottom: 1px solid rgba(255,255,255,.60) !important; color: #1b2a44 !important; }
+.tbl-wrap tr:first-child td, .tbl-wrap tr:first-child th { background: rgba(255,255,255,.40) !important; color: #33445e !important; }
+.tbl-wrap tr:nth-child(even) td { background: rgba(255,255,255,.22) !important; }
+
+/* --- 胶囊输入框 / 下拉: 与 tab 胶囊同款高光 --- */
+select, textarea, input[type="text"], input[type="password"], input[type="tel"], input[type="number"], input[type="date"] {
+  background: linear-gradient(180deg, rgba(255,255,255,.68), rgba(255,255,255,.44)) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
+  border: 1px solid rgba(255,255,255,.88) !important;
+  border-radius: 999px !important;
+  padding-left: 18px !important; padding-right: 18px !important;
+  color: #16233a !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 5px 16px rgba(30,64,175,.08) !important;
+}
+textarea { border-radius: 20px !important; padding: 12px 16px !important; }
+select { padding-right: 36px !important; }
+select:focus, input:focus, textarea:focus {
+  border-color: rgba(37,99,235,.75) !important; outline: none !important;
+  box-shadow: 0 0 0 4px rgba(59,130,246,.18), inset 0 1px 0 rgba(255,255,255,.95) !important;
+}
+select[disabled], input[disabled], input[readonly], textarea[disabled], textarea[readonly] {
+  background: rgba(255,255,255,.30) !important; color: #8a99ad !important; box-shadow: none !important;
+}
+
+/* --- 胶囊按钮: 玻璃胶囊 + 顶部高光, 主按钮为蓝色玻璃 --- */
+input[type="submit"], input[type="button"], .btn, button, .file-btn,
+.pager a, a[id*="LinkBut"], table td input[type="submit"], table td input[type="button"] {
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.40)) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.90) !important;
+  color: #12305c !important;
+  box-shadow: 0 6px 18px rgba(30,64,175,.14), inset 0 1px 0 rgba(255,255,255,.98) !important;
+}
+input[type="submit"], .btn-primary {
+  background: linear-gradient(180deg, rgba(96,165,250,.96), rgba(37,99,235,.94)) !important;
+  color: #fff !important;
+  border-color: rgba(255,255,255,.60) !important;
+  box-shadow: 0 8px 22px rgba(37,99,235,.28), inset 0 1px 0 rgba(255,255,255,.55) !important;
+}
+.btn-row { gap: 12px; }
+
+/* --- 信息条 / 排名卡 / 分页: 玻璃胶囊 --- */
+.info-chip {
+  background: linear-gradient(180deg, rgba(255,255,255,.66), rgba(255,255,255,.38)) !important;
+  border: 1px solid rgba(255,255,255,.85) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 5px 14px rgba(30,64,175,.08), inset 0 1px 0 rgba(255,255,255,.95) !important;
+  color: #46536b !important;
+}
+.info-chip b { color: #10233f !important; }
+.rank-card {
+  background: linear-gradient(165deg, rgba(255,255,255,.70), rgba(226,238,255,.42)) !important;
+  border: 1px solid rgba(255,255,255,.85) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 8px 22px rgba(30,64,175,.12), inset 0 1px 0 rgba(255,255,255,.95) !important;
+}
+.rc-value { color: #1d4ed8 !important; }
+.rc-label, .rc-sub { color: #5b6b85 !important; }
+.pager a, a[id*="LinkBut"] { min-height: 38px; padding: 8px 16px !important; color: #26405f !important; }
+.record-note { color: #7b8aa1 !important; }
+p.text-center { color: #10203a !important; text-shadow: 0 1px 0 rgba(255,255,255,.65); }
+a { color: #1b2a44; }
+table a, .dropdown-menu a, a[id*="Link"], a[href*="__doPostBack"] { color: #1d4ed8 !important; font-weight: 600; }
+hr { display: none !important; }
+::-webkit-scrollbar { width: 0; height: 0; }
+`;
+
+/** 液态玻璃 JS 增强: 给表格/按钮补一层"液态光带"并随滚动轻微流动 */
+const GLASS_JS = `
+(function(){
+  if (document.getElementById('lg-sheen-style')) return;
+  var st = document.createElement('style');
+  st.id = 'lg-sheen-style';
+  st.textContent = '.lg-sheen{position:absolute;top:0;left:0;right:0;height:52%;pointer-events:none;' +
+    'background:linear-gradient(115deg,rgba(255,255,255,.55),rgba(255,255,255,0) 42%,rgba(255,255,255,.22) 68%,rgba(255,255,255,0));' +
+    'border-radius:inherit;opacity:.9;}' +
+    '.lg-host{position:relative;overflow:hidden;}';
+  document.head.appendChild(st);
+  function host(el){
+    if (!el || el.classList.contains('lg-sheen')) return;
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    el.classList.add('lg-host');
+    for (var c = 0; c < el.children.length; c++) {
+      if (el.children[c].className === 'lg-sheen') return;
+    }
+    var sh = document.createElement('span');
+    sh.className = 'lg-sheen';
+    el.appendChild(sh);
+  }
+  var panels = document.querySelectorAll('.tbl-wrap, .rank-card, .skin-form, .file-box, .msg-card');
+  for (var i = 0; i < panels.length; i++) host(panels[i]);
+  // 表头左右滑动时的高光跟随(纯装饰, 出现异常也不影响页面功能)
+  try {
+    var wraps = document.querySelectorAll('.tbl-wrap');
+    for (var w = 0; w < wraps.length; w++) {
+      wraps[w].addEventListener('scroll', function(){
+        var sh = this.querySelector('.lg-sheen');
+        if (sh) sh.style.transform = 'translateX(' + (this.scrollLeft * 0.12) + 'px)';
+      });
+    }
+  } catch (e) {}
+})();
+true;
+`;
+
+/** 页面脚本: 视口兜底 + 样式注入 + 深色横幅中性化 + 信息条 chips 化
 /** 弹窗拦截: 原站大量使用 window.open(页)+moveTo/resizeTo 的弹窗链接,
  *  返回假窗口对象保证后续调用不抛错(否则浏览器会回退执行 href 的 __doPostBack 刷新原页),
  *  同时改为当前页跳转。需在页面脚本执行前注入。 */
@@ -212,8 +359,10 @@ const POPUP_JS = `(function(){
 /** 页面脚本: 视口兜底 + 样式注入 + 深色横幅中性化 + 信息条 chips 化
  *  + 红色文本分级 + 无用按钮/空占位清理
  *  + 表单重排(行内"标签+控件"堆叠 → 竖排字段, 按钮归组 .btn-row)
- *  + 分页链接归组(.pager) + 数据表格整理(最小列宽/删空列/空态/横向滚动) + 排名卡片化 */
-const INJECT_JS = `
+ *  + 分页链接归组(.pager) + 数据表格整理(最小列宽/删空列/空态/横向滚动) + 排名卡片化
+ *  皮肤 CSS 由入参传入: 结构重排只有一份, 换皮肤只换 CSS */
+function buildInjectJs(css: string): string {
+  return `
 (function(){
   if (!document.querySelector('meta[name="viewport"]')) {
     var m = document.createElement('meta');
@@ -224,7 +373,7 @@ const INJECT_JS = `
   if (!document.getElementById('app-skin')) {
     var s = document.createElement('style');
     s.id = 'app-skin';
-    s.textContent = ${JSON.stringify(SKIN_CSS)};
+    s.textContent = ${JSON.stringify(css)};
     document.head.appendChild(s);
   }
 
@@ -640,6 +789,12 @@ const INJECT_JS = `
 })();
 true;
 `;
+}
+
+/** 结构优化皮肤 */
+const INJECT_JS = buildInjectJs(SKIN_CSS);
+/** 液态玻璃皮肤(结构优化 + 玻璃覆盖 + 流光高光) */
+const GLASS_INJECT_JS = `${buildInjectJs(SKIN_CSS + GLASS_SKIN_CSS)}\n${GLASS_JS}`;
 
 /** 用引导页把登录会话 Cookie 写进 WebView 的 CookieStore, 再跳到目标页 */
 function bootstrapHtml(cookie: string, targetUrl: string): string {
@@ -666,9 +821,12 @@ export default function PortalPageScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [firstLoading, setFirstLoading] = useState(true);
   const [iframeKey, setIframeKey] = useState(0);
+  // 注入档位: none=原样 / optimize=结构+样式 / glass=液态玻璃
+  const injectMode = useInjectMode();
 
   const targetUrl = `${PORTAL_SITE}${p.startsWith('/') ? p : '/' + p}`;
-  const injectJs = INJECT_JS;
+  const injectJs =
+    injectMode === 'none' ? '' : injectMode === 'glass' ? GLASS_INJECT_JS : INJECT_JS;
   // 引导页 source 固定, 避免重渲染触发 WebView 重载
   const bootSource = useMemo(
     () => ({ html: bootstrapHtml(getPortalCookie(), targetUrl), baseUrl: `${PORTAL_SITE}/` }),
@@ -708,10 +866,10 @@ export default function PortalPageScreen() {
     try {
       const doc = iframeRef.current?.contentDocument;
       if (!doc) return;
-      if (!doc.getElementById('app-skin')) {
+      if (injectMode !== 'none' && !doc.getElementById('app-skin')) {
         const s = doc.createElement('style');
         s.id = 'app-skin';
-        s.textContent = SKIN_CSS;
+        s.textContent = injectMode === 'glass' ? SKIN_CSS + GLASS_SKIN_CSS : SKIN_CSS;
         doc.head.appendChild(s);
       }
       iframeRef.current!.contentWindow!.open = (u: string | undefined) => {
@@ -722,7 +880,7 @@ export default function PortalPageScreen() {
     } catch {
       // 跨域等异常忽略
     }
-  }, []);
+  }, [injectMode]);
 
   const reload = useCallback(() => {
     setNeedLogin(false);
@@ -766,7 +924,7 @@ export default function PortalPageScreen() {
       // Web 预览: 走 Metro 同源代理 iframe (不做重点维护)
       return (
         <iframe
-          key={iframeKey}
+          key={`${iframeKey}-${injectMode}`}
           ref={iframeRef as never}
           src={`/timetable-proxy${p.startsWith('/') ? p : '/' + p}`}
           onLoad={onIframeLoad}
@@ -810,7 +968,7 @@ export default function PortalPageScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.backgroundElement }]}>
-          <GlassSurface radius={8} />
+          <GlassSurface radius={999} pill />
           <Text style={{ color: colors.text, fontSize: 14 }}>← 返回</Text>
         </Pressable>
         <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
@@ -829,7 +987,7 @@ export default function PortalPageScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two },
-  backBtn: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minWidth: 64, alignItems: 'center' },
+  backBtn: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, minWidth: 64, alignItems: 'center' },
   headerSide: { minWidth: 64, alignItems: 'center' },
   headerTitle: { fontSize: 16, fontWeight: '700', flex: 1, textAlign: 'center' },
   body: { flex: 1 },

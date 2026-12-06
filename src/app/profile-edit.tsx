@@ -25,9 +25,9 @@ export default function ProfileEditScreen() {
   const pageBg = usePageBackground(colors);
   const bgSetting = useBgSetting();
   // 控件全透明模式: 与「我的」页一致, 卡片只留 1px 描边
-  const glass = !!bgSetting.ctrl;
-  const glassLine = GLASS_LINE;
   const uiMode = useUiMode();
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
+  const glassLine = GLASS_LINE;
   const night = uiMode === 'night';
   const CardWrap: ElementType = night ? NightCard : View;
   const cardStyle = (base: ViewStyle | ViewStyle[]): StyleProp<ViewStyle> =>

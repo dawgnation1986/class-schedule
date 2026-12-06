@@ -58,9 +58,9 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
   const colors = Colors[isDark ? 'dark' : 'light'];
   const pageBg = usePageBackground(colors);
   const bgSetting = useBgSetting();
-  // 控件全透明模式: 只留文字 + 1px 外轮廓
-  const glass = !!bgSetting.ctrl;
   const uiMode = useUiMode();
+  // 控件全透明模式: 设了背景图或液态玻璃界面 → 只留 1px 外轮廓
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
   const glassLine =
     uiMode === 'glass' ? GLASS_LINE : isDark ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
   const router = useRouter();

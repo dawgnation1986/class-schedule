@@ -29,7 +29,7 @@ import { usePageBackground, useBgSetting } from '@/lib/background';
 import { useNightGlassDisabled } from '@/hooks/use-night-glass';
 import { useGlassTabReserve } from '@/components/night-tabs';
 import { NightGlowBackground, NightCard } from '@/components/night-kit';
-import { AcrylicPanel, MaskBlur } from '@/components/glass-surface';
+import { AcrylicPanel, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
 import { getThemeMode, saveThemeMode, subscribeTheme, themeModeLabel, type ThemeMode } from '@/lib/theme';
 import { getWeatherCity, setWeatherCity } from '@/lib/weather';
 import { addCountdown, loadCountdowns, removeCountdown, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
@@ -87,6 +87,7 @@ import { adoptCustomForBackground } from '@/lib/theme-preset';
 import { UiModePicker } from '@/components/ui-mode-picker';
 import { setSuperGlass } from '@/lib/super-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
+import { saveUiMode } from '@/lib/ui-mode';
 import { setMinimalMode } from '@/lib/minimal-mode';
 import { resetAppearanceToDefault } from '@/lib/appearance-reset';
 import { useMinimalMode } from '@/hooks/use-minimal-mode';
@@ -306,17 +307,22 @@ export default function ProfileScreen() {
   const colors = useTheme(); // 墨夜模式下返回深色配色
   const pageBg = usePageBackground(colors);
   const bgSetting = useBgSetting();
-  // 控件全透明模式: 设了背景图且开启开关 → 按钮/卡片/输入框只留文字 + 1px 外轮廓
-  const glass = !!bgSetting.ctrl;
+  // 控件全透明模式: 设了背景图或液态玻璃界面 → 按钮/卡片/输入框只留 1px 外轮廓
   const superGlass = useSuperGlass();
   // 极简模式: 隐藏外观与个性化、云备份、赞助等非必要入口
   const minimal = useMinimalMode();
   // 课表数据源: 内置(教务系统) / 外置(导入)
   const scheduleSource = useScheduleSource();
-  const glassLine = scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
+  const uiMode = useUiMode();
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
+  const glassLine =
+    scheme === 'dark'
+      ? 'rgba(255,255,255,0.40)'
+      : uiMode === 'glass'
+        ? GLASS_LINE
+        : 'rgba(0,0,0,0.30)';
   const glassBorder = (active = false) =>
     glass ? { borderWidth: 1, borderColor: active ? 'rgba(37,99,235,0.55)' : glassLine } : null;
-  const uiMode = useUiMode();
   const glassReserve = useGlassTabReserve();
   const night = uiMode === 'night';
   // 液态玻璃: 卡片底部垫一层原生模糊, 才是真正的 iOS 毛玻璃而不只是半透明
@@ -1080,7 +1086,12 @@ export default function ProfileScreen() {
         {/* SuperGlass: 全站统一液态玻璃材质(卡片/控件/弹窗/下拉/按钮) */}
         <CardWrap style={cardStyle([styles.section, styles.subCard])}>
           <Pressable
-            onPress={() => setSuperGlass(!superGlass)}
+            onPress={() => {
+              const next = !superGlass;
+              setSuperGlass(next);
+              // 开启时自动切到液态玻璃界面: 原版界面没有可折射的流光背景, 开了也看不出区别
+              if (next && uiMode !== 'glass') void saveUiMode('glass');
+            }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View
               style={{
@@ -1096,7 +1107,7 @@ export default function ProfileScreen() {
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.secTitle, { color: colors.text }]}>SuperGlass 全局液态玻璃</Text>
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                卡片、控件、弹窗、下拉与按钮统一换成更厚实的液态玻璃材质(需液态玻璃界面)
+                卡片、控件、弹窗、下拉与按钮统一换成更厚实的胶囊液态玻璃材质（开启后自动切到液态玻璃界面）
               </Text>
             </View>
             <View
@@ -1963,11 +1974,11 @@ const styles = StyleSheet.create({
   subBlock: { paddingTop: Spacing.one, marginTop: 2 },
   hairline: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.one },
   rowBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, marginTop: 2 },
-  linkBtn: { borderRadius: 10, paddingVertical: 10, alignItems: 'center', marginTop: Spacing.one },
+  linkBtn: { borderRadius: 999, paddingVertical: 10, alignItems: 'center', marginTop: Spacing.one },
   timesHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   timeRow: { flexDirection: 'row', alignItems: 'center' },
   timesBtnRow: { flexDirection: 'row', gap: 8, marginTop: Spacing.one, flexWrap: 'wrap' },
-  timesBtn: { borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 },
+  timesBtn: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 12 },
   modalMask: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: Spacing.three },
   modalBox: { borderRadius: 14, padding: Spacing.two },
   modalTitle: { fontSize: 17, fontWeight: '700', marginBottom: 6 },

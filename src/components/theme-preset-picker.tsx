@@ -54,7 +54,7 @@ export function ThemePresetPicker() {
   const blurTarget = useBlurTarget();
   const night = uiMode === 'night';
   const bgSetting = useBgSetting();
-  const glass = !!bgSetting.ctrl;
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
   const glassLine =
     scheme === 'dark' ? 'rgba(255,255,255,0.40)' : uiMode === 'glass' ? GLASS_LINE : 'rgba(0,0,0,0.30)';
   const presetId = usePresetId();

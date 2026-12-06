@@ -34,9 +34,9 @@ export default function NewsScreen() {
   const colors = useTheme();
   const pageBg = usePageBackground(colors);
   const bgSetting = useBgSetting();
-  const glass = !!bgSetting.ctrl;
-  const glassLine = glass ? GLASS_LINE : scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
   const uiMode = useUiMode();
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
+  const glassLine = glass ? GLASS_LINE : scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
   const night = uiMode === 'night';
   const router = useRouter();
 

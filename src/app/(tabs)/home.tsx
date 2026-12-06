@@ -21,6 +21,8 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
+import { useInjectMode } from '@/hooks/use-inject-mode';
+import { setInjectMode, type InjectMode } from '@/lib/inject-mode';
 import { usePageBackground, useBgSetting } from '@/lib/background';
 import { NightGlowBackground, NightCard, NightPrimaryButton } from '@/components/night-kit';
 import { useGlassTabReserve } from '@/components/night-tabs';
@@ -37,14 +39,43 @@ import {
   type OcrConfig,
 } from '@/lib/captcha-ocr';
 
+/** 注入样式三档: 三档按"由弱到强"排列, 选中即时生效 */
+const INJECT_OPTIONS: {
+  value: InjectMode;
+  label: string;
+  hint: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  {
+    value: 'none',
+    label: '不注入',
+    hint: '保持教务系统原始页面，结构、配色都不改',
+    icon: 'document-outline',
+  },
+  {
+    value: 'optimize',
+    label: '结构 + 样式优化',
+    hint: '表单竖排、表格卡片化、按钮输入框统一为 App 风格',
+    icon: 'color-wand-outline',
+  },
+  {
+    value: 'glass',
+    label: '液态玻璃注入',
+    hint: '在结构优化之上叠加毛玻璃：胶囊控件 + 玻璃卡片 + 流光背景',
+    icon: 'sparkles-outline',
+  },
+];
+
 export default function PortalScreen() {
   const scheme = useColorScheme();
   const colors = useTheme(); // 墨夜模式下返回深色配色
   const pageBg = usePageBackground(colors);
   const bgSetting = useBgSetting();
-  // 控件全透明模式: 设了背景图且开启开关 → 按钮/卡片/输入框只留文字 + 1px 外轮廓
-  const glass = !!bgSetting.ctrl;
   const uiMode = useUiMode();
+  // 控件全透明模式: 设了背景图或液态玻璃界面 → 按钮/卡片/输入框只留 1px 外轮廓, 让玻璃材质透出来
+  const glass = !!bgSetting.ctrl || uiMode === 'glass';
+  // 注入档位: 校内应用页面打开时使用的皮肤
+  const injectMode = useInjectMode();
   const glassReserve = useGlassTabReserve();
   const night = uiMode === 'night';
   const glassLine =
@@ -55,6 +86,10 @@ export default function PortalScreen() {
         : 'rgba(0,0,0,0.30)';
   const glassBorder = (active = false) =>
     glass ? { borderWidth: 1, borderColor: active ? 'rgba(37,99,235,0.55)' : glassLine } : null;
+  // 液态玻璃模式下输入框也走胶囊玻璃: 半透明白 + 胶囊圆角 + 白色描边
+  const inputSkin = glass
+    ? { backgroundColor: 'rgba(255,255,255,0.45)', borderColor: 'rgba(255,255,255,0.85)', borderRadius: 999 }
+    : null;
   // 墨夜模式: 卡片容器交给 NightCard 重绘, 去掉原背景/玻璃描边, 保留圆角与内边距
   const CardWrap: ElementType = night ? NightCard : View;
   const cardStyle = (base: ViewStyle): StyleProp<ViewStyle> =>
@@ -76,6 +111,8 @@ export default function PortalScreen() {
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrMsg, setOcrMsg] = useState<string | null>(null);
   const [ocrKeyOpen, setOcrKeyOpen] = useState(false);
+  // 注入样式设置面板
+  const [injectOpen, setInjectOpen] = useState(false);
   const [ocrDraft, setOcrDraft] = useState<OcrConfig>({
     ocrSpaceKey: '',
     baiduAk: '',
@@ -231,6 +268,7 @@ export default function PortalScreen() {
           color: colors.text,
           borderColor: glass ? glassLine : colors.backgroundElement,
         },
+        inputSkin,
       ]}
     />
   );
@@ -242,19 +280,34 @@ export default function PortalScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, glassReserve > 0 && { paddingBottom: glassReserve + 16 }]}
         keyboardShouldPersistTaps="handled">
-        <Text style={[styles.title, { color: colors.text }]}>综合管理平台</Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { color: colors.text, marginBottom: 0 }]}>综合管理平台</Text>
+          <Pressable
+            hitSlop={8}
+            accessibilityLabel="注入样式设置"
+            onPress={() => setInjectOpen(true)}
+            style={[
+              styles.gearBtn,
+              glassBorder(),
+              { backgroundColor: glass ? 'transparent' : colors.backgroundElement },
+            ]}>
+            <GlassSurface radius={999} pill />
+            <Ionicons name="settings-outline" size={18} color={colors.text} />
+          </Pressable>
+        </View>
 
         {error && <Text style={styles.error}>{error}</Text>}
 
         {!name && (
           <CardWrap style={styles.loginCard}>
+            <GlassSurface radius={14} />
             <Text style={[styles.label, { color: colors.textSecondary }]}>学号</Text>
             <TextInput
               value={username}
               onChangeText={setUsername}
               placeholder="请输入学号"
               placeholderTextColor={colors.textSecondary}
-              style={[styles.input, { backgroundColor: glass ? 'transparent' : colors.backgroundElement, color: colors.text, borderColor: glass ? glassLine : colors.backgroundElement }]}
+              style={[styles.input, { backgroundColor: glass ? 'transparent' : colors.backgroundElement, color: colors.text, borderColor: glass ? glassLine : colors.backgroundElement }, inputSkin]}
               autoCapitalize="none"
             />
             <Text style={[styles.label, { color: colors.textSecondary }]}>密码</Text>
@@ -263,7 +316,7 @@ export default function PortalScreen() {
               onChangeText={setPassword}
               placeholder="请输入密码"
               placeholderTextColor={colors.textSecondary}
-              style={[styles.input, { backgroundColor: glass ? 'transparent' : colors.backgroundElement, color: colors.text, borderColor: glass ? glassLine : colors.backgroundElement }]}
+              style={[styles.input, { backgroundColor: glass ? 'transparent' : colors.backgroundElement, color: colors.text, borderColor: glass ? glassLine : colors.backgroundElement }, inputSkin]}
               secureTextEntry
             />
             <Text style={[styles.label, { color: colors.textSecondary }]}>验证码（点击图片可刷新）</Text>
@@ -273,7 +326,7 @@ export default function PortalScreen() {
                 onChangeText={setCaptcha}
                 placeholder="验证码"
                 placeholderTextColor={colors.textSecondary}
-                style={[styles.input, styles.captchaInput, { backgroundColor: colors.backgroundElement, color: colors.text, borderColor: colors.backgroundElement }]}
+                style={[styles.input, styles.captchaInput, { backgroundColor: colors.backgroundElement, color: colors.text, borderColor: colors.backgroundElement }, inputSkin]}
                 autoCapitalize="characters"
               />
               <Pressable onPress={refreshCaptcha} style={styles.captchaImgWrap}>
@@ -346,7 +399,7 @@ export default function PortalScreen() {
                   glassBorder(!!(username && password && captcha)),
                   { backgroundColor: glass ? (username && password && captcha ? 'rgba(37,99,235,0.15)' : 'transparent') : username && password && captcha ? colors.primary : colors.backgroundElement },
                 ]}>
-                <GlassSurface radius={12} />
+                <GlassSurface radius={999} pill />
                 {loggingIn ? (
                   <ActivityIndicator color={colors.text} />
                 ) : (
@@ -386,7 +439,7 @@ export default function PortalScreen() {
               会话过期后需重新输入验证码登录。
             </Text>
             <CardWrap style={cardStyle(styles.searchWrap)}>
-              <GlassSurface radius={12} />
+              <GlassSurface radius={999} pill />
               <Ionicons name="search" size={16} color={colors.textSecondary} />
               <TextInput
                 value={keyword}
@@ -409,6 +462,7 @@ export default function PortalScreen() {
                     key={app.href}
                     onPress={() => openApp(app)}
                     style={[styles.appItem, glassBorder(), { backgroundColor: glass ? 'transparent' : colors.backgroundElement }]}>
+                    <GlassSurface radius={12} />
                     <Text style={[styles.appTitle, { color: colors.text }]} numberOfLines={2}>
                       {app.title}
                     </Text>
@@ -486,6 +540,72 @@ export default function PortalScreen() {
           </AcrylicPanel>
         </View>
       </Modal>
+      {/* 注入样式设置: 不注入 / 结构+样式优化 / 液态玻璃 */}
+      <Modal visible={injectOpen} transparent animationType="fade" onRequestClose={() => setInjectOpen(false)}>
+        <View style={styles.modalMask}>
+          <MaskBlur />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setInjectOpen(false)} />
+          <AcrylicPanel radius={20} style={[styles.injectBox, { backgroundColor: colors.background }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={styles.injectHeadIcon}>
+                <Ionicons name="color-filter-outline" size={18} color="#fff" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>注入样式</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
+                  作用于「综合管理平台」里打开的校内应用页面
+                </Text>
+              </View>
+            </View>
+
+            {INJECT_OPTIONS.map((o) => {
+              const active = injectMode === o.value;
+              return (
+                <Pressable
+                  key={o.value}
+                  onPress={() => setInjectMode(o.value)}
+                  style={[
+                    styles.injectRow,
+                    {
+                      borderColor: active ? 'rgba(37,99,235,0.55)' : glassLine,
+                      backgroundColor: active ? 'rgba(37,99,235,0.10)' : 'transparent',
+                    },
+                  ]}>
+                  <GlassSurface radius={999} pill />
+                  <View
+                    style={[
+                      styles.injectIcon,
+                      { backgroundColor: active ? 'rgba(37,99,235,0.16)' : colors.backgroundElement },
+                    ]}>
+                    <Ionicons name={o.icon} size={17} color={active ? colors.primary : colors.textSecondary} />
+                  </View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: active ? '800' : '600' }}>
+                      {o.label}
+                    </Text>
+                    <Text style={{ color: colors.textSecondary, fontSize: 11.5, lineHeight: 17 }}>{o.hint}</Text>
+                  </View>
+                  <Ionicons
+                    name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={20}
+                    color={active ? colors.primary : colors.textSecondary}
+                  />
+                </Pressable>
+              );
+            })}
+
+            <Text style={{ color: colors.textSecondary, fontSize: 11, lineHeight: 17, marginTop: 12 }}>
+              选好后重新进入应用页面即可看到效果，同一档位对全部校内应用生效。
+            </Text>
+            <Pressable
+              onPress={() => setInjectOpen(false)}
+              style={[styles.injectDone, { backgroundColor: colors.primary }]}>
+              <GlassSurface radius={999} pill />
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>完 成</Text>
+            </Pressable>
+          </AcrylicPanel>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -494,6 +614,35 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: Spacing.three, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center', paddingBottom: 40 },
   title: { fontSize: 24, fontWeight: '800', marginBottom: Spacing.three },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.three,
+  },
+  gearBtn: { width: 38, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  injectBox: { width: '100%', maxWidth: 420, borderRadius: 20, padding: Spacing.three },
+  injectHeadIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#2563EB',
+  },
+  injectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginTop: 10,
+    overflow: 'hidden',
+  },
+  injectIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  injectDone: { borderRadius: 999, alignItems: 'center', paddingVertical: 12, marginTop: 12 },
   error: { color: '#ef4444', marginBottom: Spacing.two },
   loginCard: { width: '100%' },
   label: { fontSize: 13, marginBottom: 6, marginTop: Spacing.two },
@@ -510,7 +659,7 @@ const styles = StyleSheet.create({
   captchaInput: { flex: 1 },
   captchaImgWrap: { width: 110, height: 46, alignItems: 'center', justifyContent: 'center' },
   captchaImg: { width: 110, height: 46 },
-  loginBtn: { borderRadius: 12, alignItems: 'center', paddingVertical: 14, marginTop: Spacing.three },
+  loginBtn: { borderRadius: 999, alignItems: 'center', paddingVertical: 14, marginTop: Spacing.three },
   hint: { fontSize: 12, marginTop: Spacing.two, lineHeight: 18 },
   skipLogin: { alignSelf: 'flex-start', marginTop: Spacing.two, paddingVertical: 4 },
   welcomeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.two },
@@ -519,7 +668,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderRadius: 12,
+    borderRadius: 999,
     paddingHorizontal: 12,
     minHeight: 42,
     marginBottom: Spacing.three,

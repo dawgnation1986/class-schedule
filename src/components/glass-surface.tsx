@@ -135,27 +135,31 @@ export function GlassSurface({
   intensity = 48,
   tint = 'light',
   border = true,
+  pill = false,
 }: {
   radius?: number;
   intensity?: number;
   tint?: 'light' | 'dark' | 'default';
   border?: boolean;
+  /** 胶囊控件: 圆角取半个高度, 与底栏 tab 同款胶囊(SuperGlass 材质也同步) */
+  pill?: boolean;
 }) {
   const mode = useUiMode();
   const blurOff = useNightGlassDisabled();
   const superOn = useSuperGlass();
   if (mode !== 'glass' || blurOff) return null;
+  const r = pill ? 999 : radius;
   // SuperGlass 模式: 换成原生液态玻璃材质, 彻底避开 expo-blur 的白色覆盖膜
-  if (superOn) return <SuperGlass radius={radius} />;
+  if (superOn) return <SuperGlass radius={r} />;
   return (
     <View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+      style={[StyleSheet.absoluteFill, { borderRadius: r, overflow: 'hidden' }]}>
       <BlurView intensity={intensity} tint={tint} blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.12)' }]} />
       <View style={styles.sheen} />
       {border && (
-        <View style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 1, borderColor: GLASS_LINE }]} />
+        <View style={[StyleSheet.absoluteFill, { borderRadius: r, borderWidth: 1, borderColor: GLASS_LINE }]} />
       )}
     </View>
   );
@@ -182,23 +186,29 @@ export function GlassCard({
   const colors = useTheme();
   const mode = useUiMode();
   const blurOff = useNightGlassDisabled();
+  const superOn = useSuperGlass();
   const on = mode === 'glass' && !blurOff;
   const merged = [
     style,
     { borderRadius: radius, overflow: 'hidden' as const },
     on
-      ? { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: GLASS_LINE }
+      ? superOn
+        ? { backgroundColor: 'transparent', borderWidth: 0 }
+        : { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: GLASS_LINE }
       : { backgroundColor: colors.backgroundElement },
   ];
   const inner = (
     <>
-      {on && (
-        <>
-          <BlurView intensity={55} tint="light" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
-          <View pointerEvents="none" style={styles.sheen} />
-        </>
-      )}
+      {on &&
+        (superOn ? (
+          <SuperGlass radius={radius} />
+        ) : (
+          <>
+            <BlurView intensity={55} tint="light" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
+            <View pointerEvents="none" style={styles.sheen} />
+          </>
+        ))}
       {children}
     </>
   );

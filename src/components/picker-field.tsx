@@ -41,7 +41,7 @@ export function PickerField({
           { backgroundColor: glass ? 'transparent' : colors.backgroundElement, opacity: disabled ? 0.5 : 1 },
           glass && glassLine ? { borderWidth: 1, borderColor: glassLine } : null,
         ]}>
-        <GlassSurface radius={10} />
+        <GlassSurface radius={999} pill />
         <Text style={{ color: current ? colors.text : colors.textSecondary }} numberOfLines={1}>
           {current ? current.label : placeholder}
         </Text>

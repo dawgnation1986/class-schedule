@@ -15,6 +15,7 @@
  * - 与普通卡片(GlassSurface, 12% 白 + 模糊)相比: 边缘更亮更厚、多了斜向光斑和内折光环,
  *   看起来是"一块厚玻璃"而不是一层白膜。
  */
+import { useState } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AndroidGlassView } from 'expo-android-glass-view';
 
@@ -28,19 +29,26 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.10)', style }: Props) {
+export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.12)', style }: Props) {
   const on = useSuperGlass();
   const mode = useUiMode();
+  // 实测高度: 胶囊(radius=999)按半个高度收口, 普通圆角卡片不受影响
+  const [h, setH] = useState(0);
   if (!on || mode !== 'glass') return null;
 
-  const inset = Math.max(6, radius * 0.5);
+  const r = h > 0 ? Math.min(radius, Math.max(6, h / 2)) : radius;
+  const inset = Math.max(6, Math.min(r * 0.5, h > 0 ? h * 0.3 : r * 0.5));
 
   return (
     <View
       pointerEvents="none"
+      onLayout={(e) => {
+        const next = Math.round(e.nativeEvent.layout.height);
+        if (next !== h) setH(next);
+      }}
       style={[
         StyleSheet.absoluteFill,
-        { borderRadius: radius, overflow: 'hidden' },
+        { borderRadius: r, overflow: 'hidden' },
         style,
       ]}>
       {/* 原生玻璃底层(Expo Android Glass View): 折射/染色/明暗由原生绘制 */}
@@ -48,7 +56,7 @@ export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.10)', style
         <AndroidGlassView
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
-          cornerRadius={radius}
+          cornerRadius={r}
           tintColor="transparent"
           fallbackColor="rgba(255,255,255,0.30)"
           theme="light"
@@ -59,16 +67,16 @@ export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.10)', style
       {/* 主体染色 */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
       {/* 冷白偏蓝的玻璃色 */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(198,220,255,0.12)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(198,220,255,0.14)' }]} />
       {/* 斜向光斑(液态玻璃的"流动感") */}
       <View
         style={{
           position: 'absolute',
-          top: -radius * 1.6,
-          left: -radius * 0.4,
-          width: radius * 3.2,
-          height: radius * 2.2,
-          borderRadius: radius,
+          top: -r * 1.6,
+          left: -r * 0.4,
+          width: r * 3.2,
+          height: r * 2.2,
+          borderRadius: r,
           backgroundColor: 'rgba(255,255,255,0.18)',
           transform: [{ rotate: '-22deg' }],
         }}
@@ -80,8 +88,8 @@ export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.10)', style
           left: 0,
           right: 0,
           bottom: 0,
-          height: radius * 0.9,
-          backgroundColor: 'rgba(255,255,255,0.10)',
+          height: Math.max(6, r * 0.9),
+          backgroundColor: 'rgba(255,255,255,0.12)',
         }}
       />
       {/* 顶部高光 */}
@@ -110,7 +118,7 @@ export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.10)', style
       <View
         style={[
           StyleSheet.absoluteFill,
-          { borderRadius: radius, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.80)' },
+          { borderRadius: r, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.80)' },
         ]}
       />
       {/* 内圈(厚玻璃的折光边) */}
@@ -118,7 +126,7 @@ export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.10)', style
         style={[
           StyleSheet.absoluteFill,
           {
-            borderRadius: Math.max(1, radius - 2),
+            borderRadius: Math.max(1, r - 2),
             margin: 2,
             borderWidth: 1,
             borderColor: 'rgba(255,255,255,0.36)',
