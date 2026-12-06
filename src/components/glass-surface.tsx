@@ -147,7 +147,6 @@ export function GlassSurface({
   const mode = useUiMode();
   const blurOff = useNightGlassDisabled();
   const superOn = useSuperGlass();
-  const target = useBlurTarget();
   if (mode !== 'glass' || blurOff) return null;
   const r = pill ? 999 : radius;
   // SuperGlass 模式: 换成原生液态玻璃材质, 彻底避开 expo-blur 的白色覆盖膜
@@ -156,14 +155,8 @@ export function GlassSurface({
     <View
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { borderRadius: r, overflow: 'hidden' }]}>
-      <BlurView
-        blurTarget={target ?? undefined}
-        intensity={intensity}
-        tint={tint}
-        blurMethod="dimezisBlurView"
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.12)' }]} />
+      {/* 普通玻璃: 不用 BlurView —— 没有 blurTarget 时它本就不会模糊, 传根视图又会因递归取背景而闪退 */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.22)' }]} />
       <View style={styles.sheen} />
       {border && (
         <View style={[StyleSheet.absoluteFill, { borderRadius: r, borderWidth: 1, borderColor: GLASS_LINE }]} />
@@ -194,7 +187,6 @@ export function GlassCard({
   const mode = useUiMode();
   const blurOff = useNightGlassDisabled();
   const superOn = useSuperGlass();
-  const target = useBlurTarget();
   const on = mode === 'glass' && !blurOff;
   const merged = [
     style,
@@ -212,14 +204,7 @@ export function GlassCard({
           <SuperGlass radius={radius} />
         ) : (
           <>
-            <BlurView
-              blurTarget={target ?? undefined}
-              intensity={55}
-              tint="light"
-              blurMethod="dimezisBlurView"
-              style={StyleSheet.absoluteFill}
-            />
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.24)' }]} />
             <View pointerEvents="none" style={styles.sheen} />
           </>
         ))}

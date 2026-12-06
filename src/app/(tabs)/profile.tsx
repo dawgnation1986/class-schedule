@@ -19,7 +19,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { BlurView } from 'expo-blur';
 
 import { MaxContentWidth, Spacing, type Palette } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -29,7 +28,7 @@ import { usePageBackground, useBgSetting } from '@/lib/background';
 import { useNightGlassDisabled } from '@/hooks/use-night-glass';
 import { useGlassTabReserve } from '@/components/night-tabs';
 import { NightGlowBackground, NightCard } from '@/components/night-kit';
-import { AcrylicPanel, GLASS_LINE, MaskBlur, useBlurTarget } from '@/components/glass-surface';
+import { AcrylicPanel, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
 import { SuperGlass } from '@/components/super-glass';
 import { getThemeMode, saveThemeMode, subscribeTheme, themeModeLabel, type ThemeMode } from '@/lib/theme';
 import { getWeatherCity, setWeatherCity } from '@/lib/weather';
@@ -292,22 +291,16 @@ function JsonImportModal({
 function GlassCard({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const blurOff = useNightGlassDisabled();
   const superOn = useSuperGlass();
-  const target = useBlurTarget();
   return (
     <View style={[style, { overflow: 'hidden' }]}>
       {superOn && !blurOff ? (
-        // SuperGlass: 原生液态玻璃材质(配置 blurTarget 后普通 BlurView 仍会掉模糊, 这里直接换材质)
+        // SuperGlass: 原生液态玻璃材质
         <SuperGlass radius={20} />
       ) : (
         <>
           {!blurOff && (
-            <BlurView
-              blurTarget={target ?? undefined}
-              intensity={55}
-              tint="light"
-              blurMethod="dimezisBlurView"
-              style={StyleSheet.absoluteFill}
-            />
+            // 普通玻璃: 不用 BlurView(无 blurTarget 不模糊, 传根视图会递归闪退), 用半透明白 + 高光
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.24)' }]} />
           )}
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
           <View pointerEvents="none" style={styles.glassSheen} />
