@@ -316,10 +316,10 @@ const GLASS_JS = `
   if (document.getElementById('lg-sheen-style')) return;
   var st = document.createElement('style');
   st.id = 'lg-sheen-style';
-  st.textContent = '.lg-sheen{position:absolute;top:0;left:0;right:0;height:52%;pointer-events:none;' +
-    'background:linear-gradient(115deg,rgba(255,255,255,.55),rgba(255,255,255,0) 42%,rgba(255,255,255,.22) 68%,rgba(255,255,255,0));' +
-    'border-radius:inherit;opacity:.9;}' +
-    '.lg-host{position:relative;overflow:hidden;}';
+  st.textContent = '.lg-sheen{position:absolute;top:0;left:0;right:0;height:42%;pointer-events:none;' +
+    'background:linear-gradient(115deg,rgba(255,255,255,.42),rgba(255,255,255,0) 42%,rgba(255,255,255,.16) 68%,rgba(255,255,255,0));' +
+    'border-radius:inherit;opacity:.7;}' +
+    '.lg-host{position:relative;}';
   document.head.appendChild(st);
   function host(el){
     if (!el || el.classList.contains('lg-sheen')) return;
