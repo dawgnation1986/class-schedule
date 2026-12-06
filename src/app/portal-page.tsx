@@ -262,6 +262,8 @@ select:focus, input:focus, textarea:focus {
 select[disabled], input[disabled], input[readonly], textarea[disabled], textarea[readonly] {
   background: rgba(255,255,255,.30) !important; color: #8a99ad !important; box-shadow: none !important;
 }
+input[type="checkbox"], input[type="radio"] { accent-color: #2563eb; width: 18px; height: 18px; }
+input[type="file"] { background: transparent !important; border: none !important; box-shadow: none !important; }
 
 /* --- 胶囊按钮: 玻璃胶囊 + 顶部高光, 主按钮为蓝色玻璃 --- */
 input[type="submit"], input[type="button"], .btn, button, .file-btn,
