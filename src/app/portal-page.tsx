@@ -203,12 +203,19 @@ a { -webkit-touch-callout: none; }
 /* ================= 结构增强 =================
    页面标题统一 / 表单卡片 / 查询工具栏 / 空状态引导 / 表格内部滚动 + 吸顶表头 / 状态胶囊 */
 
-/* 页面标题: 深蓝标题条由 JS 中性化后标记为 .page-head */
-p.text-center { font-size: 19px; font-weight: 800; margin: 18px 0 14px; letter-spacing: .3px; }
-.page-head {
-  margin: 0 0 16px !important; padding: 16px 6px !important;
-  border-bottom: 1px solid #e6ecf4; text-align: center; background: transparent !important;
-  font-size: 19px !important; font-weight: 800 !important; line-height: 1.4 !important;
+/* 页面标题: 深蓝标题条由 JS 中性化后标记为 .page-head, p.text-center 同为大标题 */
+p.text-center, .page-head {
+  margin: 6px 0 16px !important; padding: 16px 0 12px !important;
+  border-bottom: 1px solid #e9eff7; text-align: left;
+  font-size: 21px !important; font-weight: 800 !important; line-height: 1.35 !important;
+  letter-spacing: -.2px; color: #0f172a !important; background: transparent !important;
+}
+p.text-center { display: block; }
+.page-head { display: flex; align-items: center; }
+.page-head::before, p.text-center::before {
+  content: ''; display: inline-block; flex: none; vertical-align: -3px;
+  width: 4px; height: 18px; border-radius: 2px; margin-right: 10px;
+  background: linear-gradient(180deg, #60a5fa, #2563eb);
 }
 .page-head, .page-head * { color: #0f172a !important; }
 
@@ -222,6 +229,11 @@ p.text-center { font-size: 19px; font-weight: 800; margin: 18px 0 14px; letter-s
 .form-field .form-label { font-size: 13px; color: #475569; font-weight: 600; margin: 0 0 7px; }
 .field-inline { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .field-inline select, .field-inline input, .field-inline textarea { flex: 1 1 0; min-width: 0; width: auto !important; }
+/* 单控件字段: 控件吃满整行/整列, 宽度只由布局决定(日期这类多控件字段除外) */
+.form-field:not([data-multi]) .field-inline { display: block; }
+.form-field:not([data-multi]) .field-inline select,
+.form-field:not([data-multi]) .field-inline input,
+.form-field:not([data-multi]) .field-inline textarea { width: 100% !important; display: block; }
 .field-inline .unit { flex: none; font-size: 13px; color: #64748b; }
 .form-field textarea { width: 100% !important; min-height: 112px; }
 .skin-form .btn-row { margin: 4px 0 12px; padding-top: 14px; border-top: 1px solid #eef2f7; }
@@ -282,6 +294,45 @@ table td.cell-status { text-align: center; }
 .status-info { background: #eff6ff; color: #1d4ed8; }
 .status-warn { background: #fffbeb; color: #b45309; }
 .status-bad { background: #fef2f2; color: #b91c1c; }
+
+/* 问卷/考试题: 题干 + 选项各成一张卡, 表格外壳完全去掉 */
+.tbl-wrap.is-plain { background: transparent !important; border: none !important; box-shadow: none !important; overflow: visible !important; }
+table[data-skinplain] { display: block; border: none !important; background: transparent !important; }
+table[data-skinplain] tbody, table[data-skinplain] tr, table[data-skinplain] td { display: block !important; }
+table[data-skinplain] td { border: none !important; padding: 0 !important; background: transparent !important; }
+table[data-skinplain] .skin-form { margin: 8px 0 4px; }
+.q-title { font-size: 14.5px; font-weight: 600; color: #334155; line-height: 1.7; margin: 14px 2px 2px; }
+
+/* 记录卡片(手机端): 多列表格 → 一条记录一张卡, 彻底告别横向滚动 */
+@media (max-width: 600px) {
+  .tbl-wrap.tbl-cards-wrap {
+    background: transparent !important; border: none !important;
+    box-shadow: none !important; overflow: visible !important; border-radius: 0 !important;
+  }
+  table.tbl-cards { display: block; width: 100% !important; min-width: 0 !important; }
+  table.tbl-cards tbody { display: block; }
+  table.tbl-cards tr {
+    display: block; margin: 0 0 10px; padding: 4px 14px 6px;
+    background: #fff !important; border: 1px solid #e8edf4; border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(15,23,42,.045);
+  }
+  table.tbl-cards tr:first-child { display: none !important; }
+  table.tbl-cards td {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    padding: 8px 0 !important; border: none !important;
+    border-bottom: 1px dashed #eef2f7 !important; background: transparent !important;
+    font-size: 13.5px !important; line-height: 1.55; text-align: right; white-space: normal !important;
+  }
+  table.tbl-cards td:last-child { border-bottom: none !important; }
+  table.tbl-cards td::before {
+    content: attr(data-label); flex: 0 0 auto; max-width: 44%;
+    color: #94a3b8; font-size: 12.5px; font-weight: 600; line-height: 1.55; text-align: left;
+  }
+  table.tbl-cards td[data-label=""]::before { display: none; }
+  table.tbl-cards td.cell-status, table.tbl-cards td.num { text-align: right; }
+  table.tbl-cards td.empty-cell { justify-content: center; border-bottom: none !important; }
+  table.tbl-cards td.empty-cell::before { display: none; }
+}
 `;
 
 /** 液态玻璃皮肤(重做版): 中性冷灰底 + 克制的磨砂玻璃
@@ -386,6 +437,22 @@ input.btn-danger { background: rgba(255,241,242,.88) !important; color: #dc2626 
 .record-note { color: #7b8aa1 !important; }
 p.text-center, .page-head, .page-head * { color: #10203a !important; }
 .page-head { border-bottom-color: rgba(15,23,42,.08) !important; }
+p.text-center { border-bottom-color: rgba(15,23,42,.08) !important; }
+.tbl-wrap.is-plain { background: transparent !important; border: none !important; box-shadow: none !important; }
+.q-title { color: #33445e; }
+
+/* --- 手机端记录卡片: 与表单/表格同一套薄玻璃 --- */
+@media (max-width: 600px) {
+  .tbl-wrap.tbl-cards-wrap { background: transparent !important; border: none !important; box-shadow: none !important; }
+  table.tbl-cards tr {
+    background: linear-gradient(180deg, rgba(255,255,255,.80), rgba(255,255,255,.60)) !important;
+    border: 1px solid rgba(255,255,255,.88) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 1px 1px rgba(15,23,42,.03), 0 10px 24px -14px rgba(30,58,110,.20), inset 0 1px 0 rgba(255,255,255,.92) !important;
+  }
+  table.tbl-cards td { border-bottom-color: rgba(15,23,42,.06) !important; }
+  table.tbl-cards td::before { color: #7d8ba1; }
+}
 a { color: #1b2a44; }
 table a, .dropdown-menu a, a[id*="Link"], a[href*="__doPostBack"] { color: #1d4ed8 !important; font-weight: 600; }
 hr { display: none !important; }
@@ -542,6 +609,16 @@ function buildInjectJs(css: string): string {
     if (dv2.scrollHeight > dv2.clientHeight + 2) dv2.style.height = 'auto';
   }
 
+  // 原站写死 800px+ 的桌面宽度容器/表格: 改回流式, 平板与横屏不再被压成一条
+  for (var wd = 0; wd < divs.length; wd++) {
+    var wm = (divs[wd].getAttribute('style') || '').match(/width\\s*:\\s*(\\d{3,4})px/i);
+    if (wm && parseInt(wm[1], 10) > 760 && divs[wd].style.width) divs[wd].style.width = '100%';
+  }
+  var wideTables = document.querySelectorAll('table[width]');
+  for (var wt = 0; wt < wideTables.length; wt++) {
+    if (parseInt(wideTables[wt].getAttribute('width') || '0', 10) > 760) wideTables[wt].removeAttribute('width');
+  }
+
   // ===== 表单重排: 行内塞在一起的"文字标签+控件+按钮" → 竖排字段 =====
   //  (label 在上 / 控件全宽在下, 按钮归组 .btn-row 等宽排列, 不再挤压截断)
   var CTRL = 'select,textarea,input[type="text"],input[type="password"],input[type="tel"],input[type="number"],input[type="email"],input[type="date"]';
@@ -549,13 +626,9 @@ function buildInjectJs(css: string): string {
     if (!t || !t.rows || t.rows.length <= 2) return false;
     return t.id.indexOf('DataGrid') === 0 || !!t.querySelector('.HeadRow');
   }
-  function formifyBox(bx) {
-    if (bx.getAttribute('data-skinform')) return;
-    bx.setAttribute('data-skinform', '1');
+  function buildFields(bx, fields) {
     var nodes = [];
     for (var i0 = 0; i0 < bx.childNodes.length; i0++) nodes.push(bx.childNodes[i0]);
-    var fields = document.createElement('div');
-    fields.className = 'skin-form';
     var labelBuf = '';
     var btnRow = null;
     var choiceRow = null;
@@ -570,6 +643,23 @@ function buildInjectJs(css: string): string {
       pe.style.cssText = 'font-size:14px;color:#334155;margin:10px 0;';
       pe.textContent = tt;
       fields.appendChild(pe); // 按原顺序插入(题干/说明等散落文本)
+    }
+    /** 结尾残留的"年/月/日"单位: 接到最后一个多控件字段的行尾, 不单独成段 */
+    function flushUnit() {
+      var u2 = labelBuf.replace(/^[\\s\\u00a0]+/, '').replace(/[\\s\\u00a0]+$/, '');
+      if (!/^[年月日时分秒天周人次的]$/.test(u2)) return false;
+      var lf4 = null;
+      for (var lx = fields.lastChild; lx; lx = lx.previousSibling) {
+        if (lx.nodeType === 1 && lx.className === 'form-field') { lf4 = lx; break; }
+      }
+      var lline2 = lf4 ? lf4.querySelector('.field-inline') : null;
+      if (!lline2) return false;
+      var us2 = document.createElement('span');
+      us2.className = 'unit';
+      us2.textContent = u2;
+      lline2.appendChild(us2);
+      labelBuf = '';
+      return true;
     }
     function closeChoiceRow() {
       // 结束当前选项行: 行尾还挂着的短选项文字保留在本行
@@ -597,7 +687,12 @@ function buildInjectJs(css: string): string {
       if (n.nodeType !== 1) continue;
       var tag = n.tagName.toUpperCase();
       var type = (n.getAttribute('type') || '').toLowerCase();
-      if (tag === 'BR' || tag === 'HR') { closeChoiceRow(); flushLoose(); continue; }
+      // 表格内部节点: 摊平后按文档顺序继续处理(查询行/表单表格的单元格不再有边界)
+      if (tag === 'TBODY' || tag === 'THEAD' || tag === 'TFOOT' || tag === 'TR' || tag === 'TD' || tag === 'TH') {
+        for (var ti = n.childNodes.length - 1; ti >= 0; ti--) nodes.splice(i1 + 1, 0, n.childNodes[ti]);
+        continue;
+      }
+      if (tag === 'BR' || tag === 'HR') { flushUnit(); closeChoiceRow(); flushLoose(); continue; }
       // ASP.NET 隐藏域必须原位保留(回发依赖)
       if (tag === 'INPUT' && type === 'hidden') { fields.appendChild(n); continue; }
       var isCtrl = tag === 'SELECT' || tag === 'TEXTAREA' ||
@@ -677,6 +772,7 @@ function buildInjectJs(css: string): string {
           labelBuf = '';
         }
       } else if (isBtn) {
+        flushUnit();
         closeChoiceRow();
         flushLoose();
         if (!btnRow) { btnRow = document.createElement('div'); btnRow.className = 'btn-row'; }
@@ -712,10 +808,45 @@ function buildInjectJs(css: string): string {
         }
       }
     }
+    // 结尾残留的单位/选项文字: 先归位再收尾
+    flushUnit();
+    closeChoiceRow();
     flushLoose();
     if (btnRow) fields.appendChild(btnRow);
+  }
+  /** 容器里散乱排布的 ≥2 个控件 → 竖排字段卡片 */
+  function formifyBox(bx) {
+    if (!bx || bx.getAttribute('data-skinform') === '1') return;
+    bx.setAttribute('data-skinform', '1');
+    var fields = document.createElement('div');
+    fields.className = 'skin-form';
+    buildFields(bx, fields);
     while (bx.firstChild) bx.removeChild(bx.firstChild);
     bx.appendChild(fields);
+  }
+  /** 布局/查询表格整体摊平 → 字段卡片(表格节点被卡片替换, 一行多格不再挤压) */
+  function formifyTable(tbl) {
+    if (!tbl || !tbl.parentNode || tbl.getAttribute('data-skintableform') === '1') return;
+    tbl.setAttribute('data-skintableform', '1');
+    var card = document.createElement('div');
+    card.className = 'skin-form';
+    buildFields(tbl, card);
+    // 单元格里此前已重排出的表单卡片: 摊平, 避免卡片套卡片
+    var nested = card.querySelectorAll('.skin-form');
+    for (var nf = 0; nf < nested.length; nf++) {
+      var nc = nested[nf];
+      if (!nc.parentNode) continue;
+      while (nc.firstChild) nc.parentNode.insertBefore(nc.firstChild, nc);
+      nc.parentNode.removeChild(nc);
+    }
+    var host = tbl.parentNode;
+    var into = (host.className && (' ' + host.className + ' ').indexOf(' skin-form ') >= 0) ? host : null;
+    if (into) {
+      while (card.firstChild) into.insertBefore(card.firstChild, tbl);
+    } else {
+      host.insertBefore(card, tbl);
+    }
+    host.removeChild(tbl);
   }
   var boxes = document.querySelectorAll('div,td,p,span,font');
   for (var bx = 0; bx < boxes.length; bx++) {
@@ -739,90 +870,71 @@ function buildInjectJs(css: string): string {
     formifyBox(b);
   }
 
-  // ===== 布局表格(左标签/右控件) → 竖排字段卡片 =====
-  //  只处理"2~3 列、无嵌套表格、非数据网格"的小表格; 数据表/排名表/记录表一律不动
-  var layTables = document.querySelectorAll('table');
-  for (var lt = 0; lt < layTables.length; lt++) {
-    var ltb = layTables[lt];
-    if (ltb.closest('.tbl-wrap') || /DataGrid/.test(ltb.id || '') ||
-        ltb.querySelector('.HeadRow') || ltb.querySelector('table')) continue;
-    var lrows = ltb.rows;
-    if (!lrows || lrows.length < 2 || lrows.length > 30) continue;
-    var maxCells = 0, ctrlTotal = 0;
-    for (var lr = 0; lr < lrows.length; lr++) {
-      maxCells = Math.max(maxCells, lrows[lr].cells.length);
-      ctrlTotal += lrows[lr].querySelectorAll('select,textarea,input[type="text"],input[type="password"],input[type="number"],input[type="date"],input[type="file"]').length;
-    }
-    if (maxCells > 3 || ctrlTotal < 2) continue;
-    var rowsWithCtrl = 0;
-    for (var lr2 = 0; lr2 < lrows.length; lr2++) {
-      if (lrows[lr2].querySelector('select,textarea,input[type="text"],input[type="password"],input[type="number"],input[type="date"],input[type="file"]')) rowsWithCtrl++;
-    }
-    if (rowsWithCtrl * 2 < lrows.length) continue;
-    var lfields = document.createElement('div');
-    lfields.className = 'skin-form';
-    var lbtnRow = null;
-    var pending = '';
-    for (var lr3 = 0; lr3 < lrows.length; lr3++) {
-      var lcells = lrows[lr3].cells;
-      for (var lc = 0; lc < lcells.length; lc++) {
-        var lcell = lcells[lc];
-        var lnote = lcell.querySelector('.msg-card');
-        // 单元格里已经被重排成表单卡片: 直接摊平, 避免卡片套卡片
-        var linnerForm = lcell.querySelector('.skin-form');
-        if (linnerForm) {
-          while (linnerForm.firstChild) lfields.appendChild(linnerForm.firstChild);
-          if (linnerForm.parentNode) linnerForm.parentNode.removeChild(linnerForm);
-          continue;
-        }
-        var lctrl = lcell.querySelectorAll('select,textarea,input[type="text"],input[type="password"],input[type="number"],input[type="date"],input[type="file"]');
-        var lbtn = lcell.querySelectorAll('input[type="submit"],input[type="button"],input[type="image"],button');
-        if (lnote) { lfields.appendChild(lnote); continue; }
-        if (lbtn.length && !lctrl.length) {
-          if (!lbtnRow) { lbtnRow = document.createElement('div'); lbtnRow.className = 'btn-row'; }
-          for (var lb2 = 0; lb2 < lbtn.length; lb2++) lbtnRow.appendChild(lbtn[lb2]);
-          var lhid = lcell.querySelectorAll('input[type="hidden"]');
-          for (var lh = 0; lh < lhid.length; lh++) lfields.appendChild(lhid[lh]);
-          continue;
-        }
-        if (lctrl.length) {
-          var lf = document.createElement('div');
-          lf.className = 'form-field';
-          var llb = pending.replace(/^[\\s\\u00a0:：]+/, '').replace(/[\\s\\u00a0:：]+$/, '');
-          pending = '';
-          if (llb) {
-            var lle = document.createElement('div');
-            lle.className = 'form-label';
-            lle.textContent = llb;
-            lf.appendChild(lle);
-          }
-          var lline = document.createElement('div');
-          lline.className = 'field-inline';
-          while (lcell.firstChild) lline.appendChild(lcell.firstChild);
-          lf.appendChild(lline);
-          lfields.appendChild(lf);
-          continue;
-        }
-        var ltxt = txt(lcell);
-        if (!ltxt) continue;
-        // 单独的"年/月/日"单位格 → 接到上一个控件行尾
-        if (/^[年月日时分秒天周人次的]$/.test(ltxt) && lfields.lastChild && lfields.lastChild.className === 'form-field') {
-          var llastLine = lfields.lastChild.querySelector('.field-inline');
-          if (llastLine) {
-            var lun = document.createElement('span');
-            lun.className = 'unit';
-            lun.textContent = ltxt;
-            llastLine.appendChild(lun);
-            continue;
-          }
-        }
-        pending += (pending ? ' ' : '') + ltxt;
+  // ===== 布局表格 / 查询表格 → 字段卡片 =====
+  //  含 ≥2 个控件的表格(单行筛选条、多行"左标签右控件")整体摊平成竖排字段;
+  //  数据网格(DataGrid / HeadRow)、含嵌套表格的容器、菜单链接表一律不动
+  var formTables = document.querySelectorAll('table');
+  for (var fti = 0; fti < formTables.length; fti++) {
+    var ft = formTables[fti];
+    if (!ft.parentNode || ft.closest('.tbl-wrap') || ft.getAttribute('data-skintableform') === '1') continue;
+    if (/DataGrid/.test(ft.id || '') || ft.querySelector('.HeadRow') || ft.querySelector('table')) continue;
+    var frows = ft.rows;
+    if (!frows || !frows.length || frows.length > 24) continue;
+    var fmax = 0;
+    for (var fr0 = 0; fr0 < frows.length; fr0++) fmax = Math.max(fmax, frows[fr0].cells.length);
+    if (fmax > (frows.length === 1 ? 10 : 3)) continue;
+    var FCTRL = CTRL + ',input[type="radio"],input[type="checkbox"],input[type="file"]';
+    if (ft.querySelectorAll(FCTRL).length < 2) continue;
+    if (frows.length > 1) {
+      var rowsCtrl = 0;
+      for (var fr1 = 0; fr1 < frows.length; fr1++) {
+        if (frows[fr1].querySelector(FCTRL)) rowsCtrl++;
       }
+      if (rowsCtrl * 10 < frows.length * 6) continue;
     }
-    if (lbtnRow) lfields.appendChild(lbtnRow);
-    if (!lfields.querySelector('.form-field')) continue;
-    ltb.parentNode.insertBefore(lfields, ltb);
-    ltb.parentNode.removeChild(ltb);
+    formifyTable(ft);
+  }
+
+  // ===== 问卷/测评/考试题: "题干行 + 选项行" → 每题一张卡片, 去掉表格外壳 =====
+  var qTables = document.querySelectorAll('table');
+  for (var qti = 0; qti < qTables.length; qti++) {
+    var qt = qTables[qti];
+    if (!qt.parentNode || qt.closest('.tbl-wrap') || qt.closest('[data-skinplain]')) continue;
+    if (qt.querySelector('table') || /DataGrid/.test(qt.id || '') || qt.querySelector('.HeadRow')) continue;
+    if (qt.querySelector('input[type="text"],select,textarea')) continue;
+    var qopts = qt.querySelectorAll('input[type="radio"],input[type="checkbox"]');
+    if (qopts.length < 3 || !qt.querySelector('.skin-form')) continue;
+    var qrows = qt.rows;
+    if (!qrows || qrows.length < 3) continue;
+    var qmax = 0;
+    for (var qm = 0; qm < qrows.length; qm++) qmax = Math.max(qmax, qrows[qm].cells.length);
+    if (qmax !== 1) continue;
+    for (var qi = qrows.length - 1; qi >= 0; qi--) {
+      var qr = qrows[qi];
+      if (qr.querySelector('input,select,textarea')) continue;
+      var qtext = (qr.textContent || '').replace(/^[\\s\\u00a0]+/, '').replace(/[\\s\\u00a0]+$/, '');
+      if (!qtext || qtext.length > 200) continue;
+      var qnext = qrows[qi + 1];
+      if (!qnext || !qnext.querySelector('input[type="radio"],input[type="checkbox"]')) continue;
+      var qcard = qnext.querySelector('.skin-form') || qnext;
+      var qh = document.createElement('div');
+      qh.className = 'q-title';
+      qh.textContent = qtext;
+      qcard.insertBefore(qh, qcard.firstChild);
+      qr.parentNode.removeChild(qr);
+    }
+    // 提交按钮独占一行: 归组为 .btn-row, 与卡片保持同宽节奏
+    for (var qb = 0; qb < qrows.length; qb++) {
+      var qrow = qrows[qb];
+      if (!qrow.cells.length || qrow.querySelector('.skin-form')) continue;
+      var qbtns = qrow.querySelectorAll('input[type="submit"],input[type="button"],button');
+      if (!qbtns.length) continue;
+      var qbw = document.createElement('div');
+      qbw.className = 'btn-row';
+      qrow.cells[0].appendChild(qbw);
+      for (var qb2 = 0; qb2 < qbtns.length; qb2++) qbw.appendChild(qbtns[qb2]);
+    }
+    qt.setAttribute('data-skinplain', '1');
   }
 
   // 分页链接归组: 同父级时直接给父级加 .pager; 混在其他内容里时新建 .pager 容器
@@ -866,6 +978,7 @@ function buildInjectJs(css: string): string {
     if (t.id.indexOf('DataGrid') !== 0 && !t.querySelector('.HeadRow')) continue;
     var rs = t.rows;
     if (!rs.length) continue;
+    t.style.width = '';
     for (var r1 = 0; r1 < rs.length; r1++) {
       var c1 = rs[r1].cells;
       for (var x = 0; x < c1.length; x++) {
@@ -941,6 +1054,23 @@ function buildInjectJs(css: string): string {
       ec.className = 'empty-cell';
       ec.textContent = '暂无数据';
     }
+    // 手机端记录卡片: 多列表格把表头文字写进每个单元格(data-label), 由 CSS 转成"一条记录一张卡"
+    var headRow = rs[0];
+    if (rs.length >= 2 && headRow && headRow.cells.length >= 4) {
+      if ((' ' + t.className + ' ').indexOf(' tbl-cards ') < 0) {
+        t.className = (t.className ? t.className + ' ' : '') + 'tbl-cards';
+      }
+      t.removeAttribute('data-skin-scroll');
+      var dheads = [];
+      for (var hc = 0; hc < headRow.cells.length; hc++) dheads.push(txt(headRow.cells[hc]));
+      for (var drw = 1; drw < rs.length; drw++) {
+        var dcs = rs[drw].cells;
+        for (var dcl = 0; dcl < dcs.length; dcl++) {
+          if (dcs[dcl].getAttribute('data-label') !== null) continue;
+          dcs[dcl].setAttribute('data-label', dheads[dcl] || '');
+        }
+      }
+    }
   }
 
   // 0 条记录: 隐藏"共有0条记录…第x页"与分页链接
@@ -957,9 +1087,13 @@ function buildInjectJs(css: string): string {
     var tb = tables[i2];
     if (tb.parentElement && tb.parentElement.className === 'tbl-wrap') continue;
     // 小布局表里已经生成表单卡片: 把卡片提出来, 不再套表格卡片
-    if (!/DataGrid/.test(tb.id || '') && !tb.querySelector('.HeadRow') && tb.rows.length <= 3) {
+    // (只有"整张表就是一个表单卡片"才提; 表里还有按钮/多张卡片时保留, 避免丢内容)
+    if (!/DataGrid/.test(tb.id || '') && !tb.querySelector('.HeadRow') && tb.rows.length <= 3 &&
+        !tb.getAttribute('data-skinplain')) {
       var innerForm = tb.querySelector('.skin-form');
-      if (innerForm) {
+      var formCnt = tb.querySelectorAll('.skin-form').length;
+      var looseBtn = tb.querySelector('input[type="submit"],input[type="button"],button');
+      if (innerForm && formCnt === 1 && !looseBtn) {
         tb.parentNode.insertBefore(innerForm, tb);
         tb.parentNode.removeChild(tb);
         continue;
@@ -967,6 +1101,8 @@ function buildInjectJs(css: string): string {
     }
     var w = document.createElement('div');
     w.className = tb.getAttribute('data-skin-scroll') ? 'tbl-wrap tbl-scroll' : 'tbl-wrap';
+    if ((' ' + tb.className + ' ').indexOf(' tbl-cards ') >= 0) w.className += ' tbl-cards-wrap';
+    if (tb.getAttribute('data-skinplain')) w.className += ' is-plain';
     tb.parentNode.insertBefore(w, tb);
     w.appendChild(tb);
   }
