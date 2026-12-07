@@ -178,11 +178,14 @@ export function PageBackdrop() {
 /**
  * 液态玻璃底图: 在根布局最底层铺一层彩色流光, 再做一次全屏原生模糊。
  * 页面背景透明后, 这张「已经模糊的壁纸」就是所有玻璃卡片的折射来源。
- * 没有自定义背景时显示; 自定义背景优先(BackgroundLayer 在其之上)。
+ * 用户设置了自定义背景时不再铺流光(否则两张壁纸叠在一起, 默认壁纸透出来),
+ * 只留中性浅底, 自定义背景(BackgroundLayer)成为唯一壁纸。
  */
 export function GlassWallpaper() {
   const mode = useUiMode();
   const clay = usePresetId() === 'clay';
+  const [bg, setBg] = useState<BgSetting>(() => cache);
+  useEffect(() => subscribeBackground(() => setBg({ ...cache })), []);
   if (mode !== 'glass') return null;
   if (clay) {
     // 轻拟物: 不铺彩色光斑, 用极轻的左上光源渐变, 让双向阴影的"左上亮"有统一来源
@@ -190,6 +193,19 @@ export function GlassWallpaper() {
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <LinearGradient
           colors={['#F1F5FB', '#E9EEF6', '#E5EBF3']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+    );
+  }
+  // 自定义背景: 隐藏默认流光, 换成中性浅底(保证玻璃仍有可折射的底色)
+  if (bg.uri) {
+    return (
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <LinearGradient
+          colors={['#EEF3FA', '#E9EFF7', '#EDF2FA']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
