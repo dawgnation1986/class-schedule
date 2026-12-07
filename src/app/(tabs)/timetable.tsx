@@ -29,6 +29,7 @@ import { usePageBackground, useBgSetting, PageBackdrop } from '@/lib/background'
 import { NightGlowBackground, NightCard } from '@/components/night-kit';
 import { useGlassTabReserve } from '@/components/night-tabs';
 import { AcrylicPanel, GlassSurface, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
+import { ClayScreenEntrance } from '@/components/clay-motion';
 import {
   beijingNow,
   fetchTimetable,
@@ -780,6 +781,7 @@ function ClassicScreen() {
   }
 
   return (
+    <ClayScreenEntrance>
     <SafeAreaView
       style={[styles.safe, { backgroundColor: pageBg }, glassReserve > 0 && { paddingBottom: glassReserve }]}
       edges={['top']}>
@@ -1398,6 +1400,7 @@ function ClassicScreen() {
         </View>
       )}
     </SafeAreaView>
+    </ClayScreenEntrance>
   );
 }
 

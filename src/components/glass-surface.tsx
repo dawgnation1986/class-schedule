@@ -16,6 +16,7 @@ import { useNightGlassDisabled } from '@/hooks/use-night-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
 import { CLAY } from '@/constants/theme';
 import { SuperGlass } from '@/components/super-glass';
+import { ClayPressable } from '@/components/clay-motion';
 
 /**
  * expo-blur 57 起, Android 必须给 BlurView 传 blurTarget(指向一个 BlurTargetView),
@@ -241,6 +242,14 @@ export function GlassCard({
     </>
   );
   if (onPress) {
+    // 轻拟物: 卡片按压缩放, 让"软"的材质有触感; 其他主题保持原有按压行为
+    if (clay) {
+      return (
+        <ClayPressable onPress={onPress} disabled={disabled} style={merged}>
+          {inner}
+        </ClayPressable>
+      );
+    }
     return (
       <Pressable onPress={onPress} disabled={disabled} style={merged}>
         {inner}

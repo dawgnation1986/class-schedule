@@ -28,6 +28,7 @@ import { usePageBackground, useBgSetting } from '@/lib/background';
 import { NightGlowBackground, NightCard, NightPrimaryButton } from '@/components/night-kit';
 import { useGlassTabReserve } from '@/components/night-tabs';
 import { AcrylicPanel, GlassSurface, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
+import { ClayScreenEntrance, ClayPressable } from '@/components/clay-motion';
 import { AboutGithub } from '@/components/about-github';
 import { PORTAL_SITE, clearSession, loadLoginPage, submitLogin, tryRestoreSession, type LoginState, type PortalApp } from '@/lib/portal';
 import { loadAccount, saveAccount } from '@/lib/account';
@@ -280,7 +281,8 @@ export default function PortalScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={['top']}>
+    <ClayScreenEntrance>
+      <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={['top']}>
       {/* 墨夜背景: 深空渐变 + 顶部辉光(绝对定位铺满, 原版模式不渲染) */}
       {night && <NightGlowBackground>{null}</NightGlowBackground>}
       <ScrollView
@@ -397,7 +399,7 @@ export default function PortalScreen() {
                 style={{ marginTop: Spacing.three }}
               />
             ) : (
-              <Pressable
+              <ClayPressable
                 disabled={loggingIn || loading || !state || !username || !password || !captcha}
                 onPress={() => void login()}
                 style={[
@@ -413,7 +415,7 @@ export default function PortalScreen() {
                     登 录
                   </Text>
                 )}
-              </Pressable>
+              </ClayPressable>
             )}
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
               站点限制：每次进入都需重新输入验证码登录。
@@ -612,7 +614,8 @@ export default function PortalScreen() {
           </AcrylicPanel>
         </View>
       </Modal>
-    </SafeAreaView>
+      </SafeAreaView>
+    </ClayScreenEntrance>
   );
 }
 

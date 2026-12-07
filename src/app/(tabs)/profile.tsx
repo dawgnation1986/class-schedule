@@ -29,6 +29,7 @@ import { useNightGlassDisabled } from '@/hooks/use-night-glass';
 import { useGlassTabReserve } from '@/components/night-tabs';
 import { NightGlowBackground, NightCard } from '@/components/night-kit';
 import { AcrylicPanel, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
+import { ClayScreenEntrance } from '@/components/clay-motion';
 import { SuperGlass } from '@/components/super-glass';
 import { getThemeMode, saveThemeMode, subscribeTheme, themeModeLabel, type ThemeMode } from '@/lib/theme';
 import { getWeatherCity, setWeatherCity } from '@/lib/weather';
@@ -701,7 +702,8 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={['top']}>
+    <ClayScreenEntrance>
+      <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={['top']}>
       {/* 墨夜背景: 深空渐变 + 顶部辉光(绝对定位铺满, 原版模式不渲染) */}
       {night && <NightGlowBackground>{null}</NightGlowBackground>}
       <ScrollView
@@ -1944,7 +1946,8 @@ export default function ProfileScreen() {
           </AcrylicPanel>
         </Pressable>
       </Modal>
-    </SafeAreaView>
+      </SafeAreaView>
+    </ClayScreenEntrance>
   );
 }
 
