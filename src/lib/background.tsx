@@ -4,7 +4,6 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { AppState, Image, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { type Palette } from '@/constants/theme';
@@ -176,10 +175,9 @@ export function PageBackdrop() {
 }
 
 /**
- * 液态玻璃底图: 在根布局最底层铺一层彩色流光, 再做一次全屏原生模糊。
- * 页面背景透明后, 这张「已经模糊的壁纸」就是所有玻璃卡片的折射来源。
- * 用户设置了自定义背景时不再铺流光(否则两张壁纸叠在一起, 默认壁纸透出来),
- * 只留中性浅底, 自定义背景(BackgroundLayer)成为唯一壁纸。
+ * 液态玻璃底图: 重做版 —— 中性冷灰渐变, 不铺彩色光斑、不做漂移。
+ * 玻璃质感交给上层卡片的模糊/描边/高光, 底色只负责"干净、亮、有层次"。
+ * 用户设置了自定义背景时不再铺默认底, 只留中性浅底, 自定义背景成为唯一壁纸。
  */
 export function GlassWallpaper() {
   const mode = useUiMode();
@@ -200,12 +198,12 @@ export function GlassWallpaper() {
       </View>
     );
   }
-  // 自定义背景: 隐藏默认流光, 换成中性浅底(保证玻璃仍有可折射的底色)
+  // 自定义背景: 隐藏默认底图, 换成中性浅底(保证玻璃仍有可折射的底色)
   if (bg.uri) {
     return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <LinearGradient
-          colors={['#EEF3FA', '#E9EFF7', '#EDF2FA']}
+          colors={['#F4F7FB', '#EAEFF6', '#EFF3F8']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -213,28 +211,16 @@ export function GlassWallpaper() {
       </View>
     );
   }
-  const dark = false; // 液态玻璃固定明亮风格
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <LinearGradient
-        colors={dark ? ['#0A0F20', '#16204A', '#241238', '#0C1830'] : ['#EAF2FF', '#E2E9FF', '#FBEFF8', '#EDF6FF']}
+        colors={['#F6F9FD', '#EDF1F7', '#E8EDF5', '#EFF3F8']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={[styles.wBlob, dark ? styles.wBlueDark : styles.wBlueLight]} />
-      <View style={[styles.wBlob, dark ? styles.wVioletDark : styles.wVioletLight]} />
-      <View style={[styles.wBlob, dark ? styles.wPinkDark : styles.wPinkLight]} />
-      <View style={[styles.wBlob, dark ? styles.wCyanDark : styles.wCyanLight]} />
-      {/* 轻度模糊: 保留光斑轮廓, 让上层玻璃卡片自己的模糊能看出层次 */}
-      <BlurView
-        intensity={dark ? 30 : 22}
-        tint={dark ? 'dark' : 'light'}
-        blurMethod="dimezisBlurView"
-        style={StyleSheet.absoluteFill}
-      />
       <LinearGradient
-        colors={dark ? ['rgba(255,255,255,0.10)', 'transparent'] : ['rgba(255,255,255,0.30)', 'transparent']}
+        colors={['rgba(255,255,255,0.40)', 'rgba(255,255,255,0)']}
         style={styles.wTopSheen}
       />
     </View>
@@ -242,14 +228,5 @@ export function GlassWallpaper() {
 }
 
 const styles = StyleSheet.create({
-  wBlob: { position: 'absolute', borderRadius: 999 },
-  wBlueLight: { width: 620, height: 620, top: -240, left: -220, backgroundColor: 'rgba(70,140,255,0.48)' },
-  wVioletLight: { width: 520, height: 520, top: 160, right: -240, backgroundColor: 'rgba(150,100,255,0.38)' },
-  wPinkLight: { width: 460, height: 460, bottom: -180, left: 30, backgroundColor: 'rgba(255,120,190,0.32)' },
-  wCyanLight: { width: 420, height: 420, bottom: 120, right: -160, backgroundColor: 'rgba(80,220,255,0.30)' },
-  wBlueDark: { width: 620, height: 620, top: -240, left: -220, backgroundColor: 'rgba(40,100,255,0.38)' },
-  wVioletDark: { width: 520, height: 520, top: 160, right: -240, backgroundColor: 'rgba(130,70,255,0.32)' },
-  wPinkDark: { width: 460, height: 460, bottom: -180, left: 30, backgroundColor: 'rgba(255,70,150,0.22)' },
-  wCyanDark: { width: 420, height: 420, bottom: 120, right: -160, backgroundColor: 'rgba(0,200,255,0.18)' },
   wTopSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 300 },
 });

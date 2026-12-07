@@ -29,7 +29,7 @@ body {
   font-family: -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 15px; line-height: 1.6;
 }
-.container { max-width: 720px !important; margin: 0 auto; padding: 0 16px !important; width: 100%; }
+.container { max-width: 760px !important; margin: 0 auto; padding: 0 16px !important; width: 100%; }
 img { max-width: 100% !important; height: auto; }
 
 /* --- 原站深蓝横幅带: 中性化(由 JS 按亮度兜底处理任意颜色) --- */
@@ -58,7 +58,7 @@ label.control-label { display: block; font-size: 13px; color: #64748b; margin: 0
 .input-group-addon { background: transparent !important; border: none !important; color: #475569 !important; font-size: 13px !important; padding-left: 0 !important; white-space: nowrap; flex-shrink: 0; }
 
 /* --- 控件: 统一圆角/高度, 下拉带箭头指示 --- */
-select, textarea, input[type="text"], input[type="password"] {
+select, textarea, input[type="text"], input[type="password"], input[type="tel"], input[type="number"], input[type="date"], input[type="email"] {
   height: auto !important; min-height: 44px; line-height: 1.4 !important;
   border: 1px solid #d9e1ec !important; border-radius: 12px !important;
   background: #fff !important; color: #1e293b !important; font-size: 15px !important;
@@ -199,156 +199,198 @@ table td input[type="submit"], table td input[type="button"], table td button {
 /* --- 隐藏原站悬浮挂件 --- */
 [style*="position:fixed"], [style*="position: fixed"] { display: none !important; }
 a { -webkit-touch-callout: none; }
+
+/* ================= 结构增强 =================
+   页面标题统一 / 表单卡片 / 查询工具栏 / 空状态引导 / 表格内部滚动 + 吸顶表头 / 状态胶囊 */
+
+/* 页面标题: 深蓝标题条由 JS 中性化后标记为 .page-head */
+p.text-center { font-size: 19px; font-weight: 800; margin: 18px 0 14px; letter-spacing: .3px; }
+.page-head {
+  margin: 0 0 16px !important; padding: 16px 6px !important;
+  border-bottom: 1px solid #e6ecf4; text-align: center; background: transparent !important;
+  font-size: 19px !important; font-weight: 800 !important; line-height: 1.4 !important;
+}
+.page-head, .page-head * { color: #0f172a !important; }
+
+/* 表单卡片 */
+.skin-form {
+  background: #fff; border: 1px solid #e7edf5; border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(15,23,42,.05);
+  padding: 16px 14px 4px; margin: 12px 0 18px;
+}
+.form-field { margin: 0 0 16px; }
+.form-field .form-label { font-size: 13px; color: #475569; font-weight: 600; margin: 0 0 7px; }
+.field-inline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.field-inline select, .field-inline input, .field-inline textarea { flex: 1 1 0; min-width: 0; width: auto !important; }
+.field-inline .unit { flex: none; font-size: 13px; color: #64748b; }
+.form-field textarea { width: 100% !important; min-height: 112px; }
+.skin-form .btn-row { margin: 4px 0 12px; padding-top: 14px; border-top: 1px solid #eef2f7; }
+
+/* 查询型表单 → 工具栏: 两列网格, 按钮独占一行 */
+.skin-form.filter-bar {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px; padding: 14px;
+}
+.filter-bar .filter-head {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+  margin: 0; font-size: 13px; font-weight: 700; color: #334155;
+}
+.filter-bar .filter-head::before { content: ''; width: 3px; height: 14px; border-radius: 2px; background: #2563eb; }
+.filter-bar .form-field { margin: 0; min-width: 0; }
+.filter-bar .form-field[data-multi] { grid-column: 1 / -1; }
+.filter-bar .form-label { font-size: 12px; color: #64748b; margin-bottom: 5px; }
+.filter-bar .btn-row { grid-column: 1 / -1; margin: 2px 0 0; padding-top: 12px; border-top: 1px solid #eef2f7; }
+@media (max-width: 359px) { .skin-form.filter-bar { grid-template-columns: 1fr; } }
+
+/* 按钮层级: 主操作蓝 / 次操作白 / 返回类灰 / 危险红 */
+input.btn-primary { background: linear-gradient(135deg, #3b82f6, #2563eb) !important; color: #fff !important; border: none !important; box-shadow: 0 4px 12px rgba(37,99,235,.24) !important; }
+input.btn-default { background: #fff !important; color: #334155 !important; border: 1px solid #d9e1ec !important; box-shadow: 0 1px 2px rgba(15,23,42,.04) !important; }
+input.btn-ghost { background: transparent !important; color: #64748b !important; border: 1px solid #dfe6ef !important; box-shadow: none !important; }
+input.btn-danger { background: #fff !important; color: #dc2626 !important; border: 1px solid #fecaca !important; box-shadow: none !important; }
+
+/* 查询页空状态 */
+.empty-hero {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 44px 20px; margin: 16px 0; text-align: center;
+  background: #fff; border: 1px dashed #dbe4ef; border-radius: 16px;
+}
+.empty-hero .eh-icon {
+  width: 46px; height: 46px; border-radius: 15px; background: #f1f5f9;
+  display: flex; align-items: center; justify-content: center; color: #94a3b8; margin-bottom: 2px;
+}
+.empty-hero .eh-title { font-size: 14px; font-weight: 600; color: #64748b; }
+.empty-hero .eh-sub { font-size: 12.5px; color: #94a3b8; }
+
+/* 区块标题(申请记录等) */
+.section-head { display: flex; align-items: center; gap: 8px; margin: 24px 0 2px; font-size: 14px; font-weight: 700; color: #334155; }
+.section-head::before { content: ''; width: 3px; height: 14px; border-radius: 2px; background: #94a3b8; }
+
+/* 表格: 内部滚动 + 吸顶表头 + 数字右对齐 + 状态胶囊 */
+.tbl-wrap { overflow: auto; }
+.tbl-wrap.tbl-scroll { max-height: 70vh; }
+.tbl-wrap.tbl-scroll tr:first-child td, .tbl-wrap.tbl-scroll tr:first-child th {
+  position: sticky; top: 0; z-index: 3; background: #f7f9fc !important;
+  box-shadow: inset 0 -1px 0 #e9eff7;
+}
+.tbl-wrap::-webkit-scrollbar { width: 6px; height: 6px; }
+.tbl-wrap::-webkit-scrollbar-thumb { background: rgba(100,116,139,.30); border-radius: 999px; }
+.tbl-wrap::-webkit-scrollbar-track { background: transparent; }
+table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table td.cell-status { text-align: center; }
+.status-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.5; background: #f1f5f9; color: #475569; }
+.status-ok { background: #ecfdf5; color: #047857; }
+.status-info { background: #eff6ff; color: #1d4ed8; }
+.status-warn { background: #fffbeb; color: #b45309; }
+.status-bad { background: #fef2f2; color: #b91c1c; }
 `;
 
-/** 液态玻璃皮肤: 在结构优化皮肤之上再覆盖一层 glassmorphism
- *  - 流光背景(固定渐变 + 缓慢漂移的光斑)
- *  - 卡片/表格/表单/弹窗统一为厚玻璃: 半透明 + backdrop-filter 模糊 + 顶部高光 + 外描边
- *  - 按钮/输入框/分页/信息标签一律胶囊圆角, 与 App 底栏 tab 同款胶囊玻璃 */
+/** 液态玻璃皮肤(重做版): 中性冷灰底 + 克制的磨砂玻璃
+ *  - 底色只有一层极淡的冷色渐变, 不再铺彩色光斑、不再流动
+ *  - 面板/表格/表单统一为"薄玻璃": 高白度半透明白 + 中等模糊 + 1px 白色高光描边 + 柔和低阴影
+ *  - 输入框 12px 圆角、按钮 12px 圆角, 只保留主按钮的蓝色焦点, 其余都是玻璃白
+ *  - 深色文字保证对比度, 玻璃只做质感不做装饰 */
 const GLASS_SKIN_CSS = `
-html { background: #e9effb; }
+html { background: #eef2f8; }
 body {
-  background-color: #edf2fd;
+  background-color: #eef2f8;
   background-image:
-    radial-gradient(closest-side, rgba(59,130,246,.30), rgba(59,130,246,0) 100%),
-    radial-gradient(closest-side, rgba(147,197,253,.42), rgba(147,197,253,0) 100%),
-    radial-gradient(closest-side, rgba(196,181,253,.34), rgba(196,181,253,0) 100%);
-  background-repeat: no-repeat;
-  background-size: 95% 72%, 82% 66%, 100% 78%;
-  background-position: 0% 0%, 100% 0%, 50% 100%;
+    radial-gradient(90% 60% at 12% 0%, rgba(186,206,240,.50), rgba(186,206,240,0) 62%),
+    radial-gradient(80% 55% at 100% 4%, rgba(224,214,242,.38), rgba(224,214,242,0) 58%),
+    radial-gradient(120% 70% at 50% 108%, rgba(190,224,232,.32), rgba(190,224,232,0) 60%);
   background-attachment: fixed;
   color: #16233a;
 }
-/* 缓慢漂移的极光: 直接推移固定背景的渐变位置(不用额外 DOM, 不盖住内容) */
-@keyframes lg-drift {
-  0% { background-position: 0% 0%, 100% 0%, 50% 100%; }
-  100% { background-position: 8% 6%, 92% 8%, 44% 92%; }
-}
-body { animation: lg-drift 24s ease-in-out infinite alternate; }
 
-/* --- 厚玻璃面板: 表格卡片 / 提示卡 / 文件盒 / 排名卡 / 下拉 --- */
-.tbl-wrap, .msg-card, .file-box, .dropdown-menu, .rank-card, .skin-form {
-  background: linear-gradient(180deg, rgba(255,255,255,.56), rgba(255,255,255,.34)) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid rgba(255,255,255,.75) !important;
-  border-radius: 20px !important;
-  box-shadow: 0 10px 28px rgba(30,64,175,.10), inset 0 1px 0 rgba(255,255,255,.92) !important;
+/* --- 薄玻璃面板: 表格 / 提示卡 / 文件盒 / 排名卡 / 表单 / 空状态 --- */
+.tbl-wrap, .msg-card, .file-box, .dropdown-menu, .rank-card, .skin-form, .empty-hero {
+  background: linear-gradient(180deg, rgba(255,255,255,.74), rgba(255,255,255,.56)) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.85) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 1px 1px rgba(15,23,42,.03), 0 14px 34px -16px rgba(30,58,110,.20), inset 0 1px 0 rgba(255,255,255,.92) !important;
 }
-.skin-form { padding: 12px 14px !important; margin: 10px 0 14px !important; }
-.msg-card { border-left: 3px solid rgba(148,163,184,.75) !important; }
+.skin-form { padding: 16px 14px 4px !important; margin: 12px 0 18px !important; }
+.skin-form.filter-bar { padding: 14px !important; }
+.msg-card { border-left: 3px solid rgba(148,163,184,.65) !important; }
+.empty-hero { border-style: solid !important; }
 table { background: transparent !important; }
-table td, table th { border-bottom: 1px solid rgba(255,255,255,.60) !important; color: #1b2a44 !important; }
-.tbl-wrap tr:first-child td, .tbl-wrap tr:first-child th { background: rgba(255,255,255,.40) !important; color: #33445e !important; }
-.tbl-wrap tr:nth-child(even) td { background: rgba(255,255,255,.22) !important; }
-
-/* --- 胶囊输入框 / 下拉: 与 tab 胶囊同款高光 --- */
-select, textarea, input[type="text"], input[type="password"], input[type="tel"], input[type="number"], input[type="date"] {
-  background: linear-gradient(180deg, rgba(255,255,255,.68), rgba(255,255,255,.44)) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(170%);
-  backdrop-filter: blur(14px) saturate(170%);
-  border: 1px solid rgba(255,255,255,.88) !important;
-  border-radius: 999px !important;
-  padding-left: 18px !important; padding-right: 18px !important;
-  color: #16233a !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 5px 16px rgba(30,64,175,.08) !important;
+table td, table th { border-bottom: 1px solid rgba(15,23,42,.055) !important; color: #1b2a44 !important; }
+.tbl-wrap tr:first-child td, .tbl-wrap tr:first-child th { background: rgba(255,255,255,.64) !important; color: #33445e !important; }
+.tbl-wrap tr:nth-child(even) td { background: rgba(255,255,255,.26) !important; }
+.tbl-wrap.tbl-scroll tr:first-child td, .tbl-wrap.tbl-scroll tr:first-child th {
+  background: #f6f8fc !important; box-shadow: inset 0 -1px 0 rgba(15,23,42,.06) !important;
 }
-textarea { border-radius: 20px !important; padding: 12px 16px !important; }
-select { padding-right: 36px !important; }
+
+/* --- 输入框 / 下拉: 磨砂白底, 12px 圆角, 细白描边 + 内侧高光 --- */
+select, textarea, input[type="text"], input[type="password"], input[type="tel"], input[type="number"], input[type="date"] {
+  background: rgba(255,255,255,.72) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255,255,255,.92) !important;
+  border-radius: 12px !important;
+  color: #16233a !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 2px 10px -4px rgba(30,58,110,.12) !important;
+}
+textarea { border-radius: 14px !important; }
 select:focus, input:focus, textarea:focus {
-  border-color: rgba(37,99,235,.75) !important; outline: none !important;
-  box-shadow: 0 0 0 4px rgba(59,130,246,.18), inset 0 1px 0 rgba(255,255,255,.95) !important;
+  border-color: rgba(37,99,235,.65) !important; outline: none !important;
+  box-shadow: 0 0 0 3px rgba(59,130,246,.16), inset 0 1px 0 rgba(255,255,255,.95) !important;
 }
 select[disabled], input[disabled], input[readonly], textarea[disabled], textarea[readonly] {
-  background: rgba(255,255,255,.30) !important; color: #8a99ad !important; box-shadow: none !important;
+  background: rgba(255,255,255,.40) !important; color: #8a99ad !important; box-shadow: none !important;
 }
 input[type="checkbox"], input[type="radio"] { accent-color: #2563eb; width: 18px; height: 18px; }
 input[type="file"] { background: transparent !important; border: none !important; box-shadow: none !important; }
 
-/* --- 胶囊按钮: 玻璃胶囊 + 顶部高光, 主按钮为蓝色玻璃 --- */
+/* --- 按钮: 玻璃白为默认, 主按钮才是蓝色玻璃 --- */
 input[type="submit"], input[type="button"], .btn, button, .file-btn,
 .pager a, a[id*="LinkBut"], table td input[type="submit"], table td input[type="button"] {
-  border-radius: 999px !important;
-  background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.40)) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid rgba(255,255,255,.90) !important;
-  color: #12305c !important;
-  box-shadow: 0 6px 18px rgba(30,64,175,.14), inset 0 1px 0 rgba(255,255,255,.98) !important;
+  border-radius: 12px !important;
+  background: rgba(255,255,255,.66) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.92) !important;
+  color: #1e3350 !important;
+  box-shadow: 0 3px 12px -4px rgba(30,58,110,.18), inset 0 1px 0 rgba(255,255,255,.95) !important;
 }
-input[type="submit"], .btn-primary {
-  background: linear-gradient(180deg, rgba(96,165,250,.96), rgba(37,99,235,.94)) !important;
+input[type="submit"], input.btn-primary, .btn-primary {
+  background: linear-gradient(135deg, rgba(96,152,246,.98), rgba(37,99,235,.96)) !important;
   color: #fff !important;
-  border-color: rgba(255,255,255,.60) !important;
-  box-shadow: 0 8px 22px rgba(37,99,235,.28), inset 0 1px 0 rgba(255,255,255,.55) !important;
+  border-color: rgba(255,255,255,.55) !important;
+  box-shadow: 0 8px 20px -8px rgba(37,99,235,.55), inset 0 1px 0 rgba(255,255,255,.45) !important;
 }
+input.btn-ghost { background: rgba(255,255,255,.28) !important; color: #4b5b73 !important; border-color: rgba(255,255,255,.60) !important; box-shadow: none !important; }
+input.btn-default { background: rgba(255,255,255,.62) !important; color: #1e3350 !important; }
+input.btn-danger { background: rgba(255,241,242,.88) !important; color: #dc2626 !important; border-color: rgba(254,202,202,.90) !important; box-shadow: none !important; }
 .btn-row { gap: 12px; }
 
 /* --- 信息条 / 排名卡 / 分页: 玻璃胶囊 --- */
 .info-chip {
-  background: linear-gradient(180deg, rgba(255,255,255,.66), rgba(255,255,255,.38)) !important;
-  border: 1px solid rgba(255,255,255,.85) !important;
+  background: rgba(255,255,255,.62) !important;
+  border: 1px solid rgba(255,255,255,.90) !important;
   border-radius: 999px !important;
-  box-shadow: 0 5px 14px rgba(30,64,175,.08), inset 0 1px 0 rgba(255,255,255,.95) !important;
+  box-shadow: 0 3px 10px -4px rgba(30,58,110,.12), inset 0 1px 0 rgba(255,255,255,.95) !important;
   color: #46536b !important;
 }
 .info-chip b { color: #10233f !important; }
 .rank-card {
-  background: linear-gradient(165deg, rgba(255,255,255,.70), rgba(226,238,255,.42)) !important;
-  border: 1px solid rgba(255,255,255,.85) !important;
-  border-radius: 22px !important;
-  box-shadow: 0 8px 22px rgba(30,64,175,.12), inset 0 1px 0 rgba(255,255,255,.95) !important;
+  background: linear-gradient(165deg, rgba(255,255,255,.78), rgba(236,244,255,.52)) !important;
+  border: 1px solid rgba(255,255,255,.88) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 1px 1px rgba(15,23,42,.03), 0 14px 30px -16px rgba(30,58,110,.22), inset 0 1px 0 rgba(255,255,255,.95) !important;
 }
 .rc-value { color: #1d4ed8 !important; }
 .rc-label, .rc-sub { color: #5b6b85 !important; }
-.pager a, a[id*="LinkBut"] { min-height: 38px; padding: 8px 16px !important; color: #26405f !important; }
+.pager a, a[id*="LinkBut"] { border-radius: 10px !important; min-height: 38px; padding: 8px 16px !important; color: #26405f !important; background: rgba(255,255,255,.62) !important; border-color: rgba(255,255,255,.90) !important; }
 .record-note { color: #7b8aa1 !important; }
-p.text-center { color: #10203a !important; text-shadow: 0 1px 0 rgba(255,255,255,.65); }
+p.text-center, .page-head, .page-head * { color: #10203a !important; }
+.page-head { border-bottom-color: rgba(15,23,42,.08) !important; }
 a { color: #1b2a44; }
 table a, .dropdown-menu a, a[id*="Link"], a[href*="__doPostBack"] { color: #1d4ed8 !important; font-weight: 600; }
 hr { display: none !important; }
-::-webkit-scrollbar { width: 0; height: 0; }
 `;
 
-/** 液态玻璃 JS 增强: 给表格/按钮补一层"液态光带"并随滚动轻微流动 */
-const GLASS_JS = `
-(function(){
-  if (document.getElementById('lg-sheen-style')) return;
-  var st = document.createElement('style');
-  st.id = 'lg-sheen-style';
-  st.textContent = '.lg-sheen{position:absolute;top:0;left:0;right:0;height:42%;pointer-events:none;' +
-    'background:linear-gradient(115deg,rgba(255,255,255,.42),rgba(255,255,255,0) 42%,rgba(255,255,255,.16) 68%,rgba(255,255,255,0));' +
-    'border-radius:inherit;opacity:.7;}' +
-    '.lg-host{position:relative;}';
-  document.head.appendChild(st);
-  function host(el){
-    if (!el || el.classList.contains('lg-sheen')) return;
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-    el.classList.add('lg-host');
-    for (var c = 0; c < el.children.length; c++) {
-      if (el.children[c].className === 'lg-sheen') return;
-    }
-    var sh = document.createElement('span');
-    sh.className = 'lg-sheen';
-    el.appendChild(sh);
-  }
-  var panels = document.querySelectorAll('.tbl-wrap, .rank-card, .skin-form, .file-box, .msg-card');
-  for (var i = 0; i < panels.length; i++) host(panels[i]);
-  // 表头左右滑动时的高光跟随(纯装饰, 出现异常也不影响页面功能)
-  try {
-    var wraps = document.querySelectorAll('.tbl-wrap');
-    for (var w = 0; w < wraps.length; w++) {
-      wraps[w].addEventListener('scroll', function(){
-        var sh = this.querySelector('.lg-sheen');
-        if (sh) sh.style.transform = 'translateX(' + (this.scrollLeft * 0.12) + 'px)';
-      });
-    }
-  } catch (e) {}
-})();
-true;
-`;
-
-/** 页面脚本: 视口兜底 + 样式注入 + 深色横幅中性化 + 信息条 chips 化
 /** 弹窗拦截: 原站大量使用 window.open(页)+moveTo/resizeTo 的弹窗链接,
  *  返回假窗口对象保证后续调用不抛错(否则浏览器会回退执行 href 的 __doPostBack 刷新原页),
  *  同时改为当前页跳转。需在页面脚本执行前注入。 */
@@ -396,6 +438,13 @@ function buildInjectJs(css: string): string {
       divs[i].style.lineHeight = '1.6';
       var bims = divs[i].getElementsByTagName('img');
       for (var bi = 0; bi < bims.length; bi++) bims[bi].style.display = 'none';
+      // 短文字深色标题条(如"考试信息查询")→ 页面标题; 含控件/表格/logo 的横幅不处理
+      var htxt = txt(divs[i]);
+      if (htxt.length > 0 && htxt.length <= 24 &&
+          !divs[i].querySelector('input,select,textarea,button,img,table') &&
+          !(divs[i].closest && divs[i].closest('.page-head'))) {
+        divs[i].className = (divs[i].className ? divs[i].className + ' ' : '') + 'page-head';
+      }
     }
   }
   var brs = document.querySelectorAll('img[src*="BR.JPG"]');
@@ -574,20 +623,59 @@ function buildInjectJs(css: string): string {
         choiceRow.appendChild(n);
       } else if (isCtrl) {
         choiceRow = null;
-        var f = document.createElement('div');
-        f.className = 'form-field';
         var lb = labelText();
-        if (lb) {
-          var le = document.createElement('div');
-          le.className = 'form-label';
-          le.textContent = lb;
-          f.appendChild(le);
+        // 上一个字段: 日期"年/月/日"这类紧邻控件要合并到同一行, 不拆成散字段
+        var prevField = null;
+        for (var pf = fields.lastChild; pf; pf = pf.previousSibling) {
+          if (pf.nodeType === 1) { if (pf.className === 'form-field') prevField = pf; break; }
         }
-        n.removeAttribute('width');
-        if (n.style) { n.style.width = ''; n.style.height = ''; n.style.display = ''; }
-        f.appendChild(n);
-        fields.appendChild(f);
-        labelBuf = '';
+        var appendToField = function (target, unit) {
+          var line = target.querySelector('.field-inline');
+          if (!line) {
+            line = document.createElement('div');
+            line.className = 'field-inline';
+            while (target.lastChild) line.appendChild(target.lastChild);
+            target.appendChild(line);
+          }
+          if (unit) {
+            var us = document.createElement('span');
+            us.className = 'unit';
+            us.textContent = unit;
+            line.appendChild(us);
+          }
+          line.appendChild(n);
+          target.setAttribute('data-multi', '1');
+        };
+        // 标签以单位开头且后面还跟着下一个标签("日 楼栋名称"): 单位归上一个字段, 余下文字留给下一个控件
+        var um = prevField ? lb.match(/^([年月日时分秒天周人次的])(?=[\\s\\u00a0]|$)/) : null;
+        var handled = false;
+        if (prevField && um) {
+          appendToField(prevField, um[1]);
+          labelBuf = lb.slice(1).replace(/^[\\s\\u00a0:：]+/, '');
+          handled = true;
+        } else if (prevField && !lb) {
+          appendToField(prevField, '');
+          labelBuf = '';
+          handled = true;
+        }
+        if (!handled) {
+          var f = document.createElement('div');
+          f.className = 'form-field';
+          if (lb) {
+            var le = document.createElement('div');
+            le.className = 'form-label';
+            le.textContent = lb;
+            f.appendChild(le);
+          }
+          n.removeAttribute('width');
+          if (n.style) { n.style.width = ''; n.style.height = ''; n.style.display = ''; }
+          var line0 = document.createElement('div');
+          line0.className = 'field-inline';
+          line0.appendChild(n);
+          f.appendChild(line0);
+          fields.appendChild(f);
+          labelBuf = '';
+        }
       } else if (isBtn) {
         closeChoiceRow();
         flushLoose();
@@ -651,6 +739,92 @@ function buildInjectJs(css: string): string {
     formifyBox(b);
   }
 
+  // ===== 布局表格(左标签/右控件) → 竖排字段卡片 =====
+  //  只处理"2~3 列、无嵌套表格、非数据网格"的小表格; 数据表/排名表/记录表一律不动
+  var layTables = document.querySelectorAll('table');
+  for (var lt = 0; lt < layTables.length; lt++) {
+    var ltb = layTables[lt];
+    if (ltb.closest('.tbl-wrap') || /DataGrid/.test(ltb.id || '') ||
+        ltb.querySelector('.HeadRow') || ltb.querySelector('table')) continue;
+    var lrows = ltb.rows;
+    if (!lrows || lrows.length < 2 || lrows.length > 30) continue;
+    var maxCells = 0, ctrlTotal = 0;
+    for (var lr = 0; lr < lrows.length; lr++) {
+      maxCells = Math.max(maxCells, lrows[lr].cells.length);
+      ctrlTotal += lrows[lr].querySelectorAll('select,textarea,input[type="text"],input[type="password"],input[type="number"],input[type="date"],input[type="file"]').length;
+    }
+    if (maxCells > 3 || ctrlTotal < 2) continue;
+    var rowsWithCtrl = 0;
+    for (var lr2 = 0; lr2 < lrows.length; lr2++) {
+      if (lrows[lr2].querySelector('select,textarea,input[type="text"],input[type="password"],input[type="number"],input[type="date"],input[type="file"]')) rowsWithCtrl++;
+    }
+    if (rowsWithCtrl * 2 < lrows.length) continue;
+    var lfields = document.createElement('div');
+    lfields.className = 'skin-form';
+    var lbtnRow = null;
+    var pending = '';
+    for (var lr3 = 0; lr3 < lrows.length; lr3++) {
+      var lcells = lrows[lr3].cells;
+      for (var lc = 0; lc < lcells.length; lc++) {
+        var lcell = lcells[lc];
+        var lnote = lcell.querySelector('.msg-card');
+        // 单元格里已经被重排成表单卡片: 直接摊平, 避免卡片套卡片
+        var linnerForm = lcell.querySelector('.skin-form');
+        if (linnerForm) {
+          while (linnerForm.firstChild) lfields.appendChild(linnerForm.firstChild);
+          if (linnerForm.parentNode) linnerForm.parentNode.removeChild(linnerForm);
+          continue;
+        }
+        var lctrl = lcell.querySelectorAll('select,textarea,input[type="text"],input[type="password"],input[type="number"],input[type="date"],input[type="file"]');
+        var lbtn = lcell.querySelectorAll('input[type="submit"],input[type="button"],input[type="image"],button');
+        if (lnote) { lfields.appendChild(lnote); continue; }
+        if (lbtn.length && !lctrl.length) {
+          if (!lbtnRow) { lbtnRow = document.createElement('div'); lbtnRow.className = 'btn-row'; }
+          for (var lb2 = 0; lb2 < lbtn.length; lb2++) lbtnRow.appendChild(lbtn[lb2]);
+          var lhid = lcell.querySelectorAll('input[type="hidden"]');
+          for (var lh = 0; lh < lhid.length; lh++) lfields.appendChild(lhid[lh]);
+          continue;
+        }
+        if (lctrl.length) {
+          var lf = document.createElement('div');
+          lf.className = 'form-field';
+          var llb = pending.replace(/^[\\s\\u00a0:：]+/, '').replace(/[\\s\\u00a0:：]+$/, '');
+          pending = '';
+          if (llb) {
+            var lle = document.createElement('div');
+            lle.className = 'form-label';
+            lle.textContent = llb;
+            lf.appendChild(lle);
+          }
+          var lline = document.createElement('div');
+          lline.className = 'field-inline';
+          while (lcell.firstChild) lline.appendChild(lcell.firstChild);
+          lf.appendChild(lline);
+          lfields.appendChild(lf);
+          continue;
+        }
+        var ltxt = txt(lcell);
+        if (!ltxt) continue;
+        // 单独的"年/月/日"单位格 → 接到上一个控件行尾
+        if (/^[年月日时分秒天周人次的]$/.test(ltxt) && lfields.lastChild && lfields.lastChild.className === 'form-field') {
+          var llastLine = lfields.lastChild.querySelector('.field-inline');
+          if (llastLine) {
+            var lun = document.createElement('span');
+            lun.className = 'unit';
+            lun.textContent = ltxt;
+            llastLine.appendChild(lun);
+            continue;
+          }
+        }
+        pending += (pending ? ' ' : '') + ltxt;
+      }
+    }
+    if (lbtnRow) lfields.appendChild(lbtnRow);
+    if (!lfields.querySelector('.form-field')) continue;
+    ltb.parentNode.insertBefore(lfields, ltb);
+    ltb.parentNode.removeChild(ltb);
+  }
+
   // 分页链接归组: 同父级时直接给父级加 .pager; 混在其他内容里时新建 .pager 容器
   var pgLinks = document.querySelectorAll('a[id*="LinkBut"]');
   if (pgLinks.length) {
@@ -710,6 +884,39 @@ function buildInjectJs(css: string): string {
         if (ct && ct.length <= 10) c3[x3].style.whiteSpace = 'nowrap';
       }
     }
+    // 数字列右对齐(分数/人数等), 状态词转胶囊, 长表改为内部滚动
+    var maxCols = 0;
+    for (var mcr = 0; mcr < rs.length; mcr++) maxCols = Math.max(maxCols, rs[mcr].cells.length);
+    for (var mc = 1; mc < maxCols; mc++) {
+      var numCnt = 0, dataCnt = 0;
+      for (var mr = 1; mr < rs.length; mr++) {
+        var mcell = rs[mr].cells[mc];
+        if (!mcell) continue;
+        var mtx = txt(mcell);
+        if (!mtx) continue;
+        dataCnt++;
+        if (/^-?\\d+(\\.\\d+)?%?$/.test(mtx) && mtx.length <= 10) numCnt++;
+      }
+      if (dataCnt >= 2 && numCnt * 10 >= dataCnt * 6) {
+        for (var mr2 = 1; mr2 < rs.length; mr2++) {
+          if (rs[mr2].cells[mc]) rs[mr2].cells[mc].className += ' num';
+        }
+      }
+    }
+    var STATUS = { '优秀':'ok','良好':'ok','中等':'info','及格':'info','不及格':'bad','合格':'ok','不合格':'bad','通过':'ok','未通过':'bad','已通过':'ok','已驳回':'bad','待审核':'warn','审核中':'warn','未提交':'warn','已提交':'info','已批阅':'ok','进行中':'info','已完成':'ok','未开始':'neutral','已结束':'neutral' };
+    for (var sr = 1; sr < rs.length; sr++) {
+      var scells = rs[sr].cells;
+      for (var sc2 = 0; sc2 < scells.length; sc2++) {
+        var scell = scells[sc2];
+        var sv = txt(scell);
+        if (!STATUS[sv] || scell.getAttribute('data-skinpill')) continue;
+        if (scell.querySelector('input,select,a,button') || scell.children.length > 1) continue;
+        scell.setAttribute('data-skinpill', '1');
+        scell.className += ' cell-status';
+        scell.innerHTML = '<span class="status-pill status-' + STATUS[sv] + '">' + sv + '</span>';
+      }
+    }
+    if (rs.length > 12) t.setAttribute('data-skin-scroll', '1');
     if (rs.length > 1) {
       // 删除整列皆空的列(如"床位""操作"列全是空白, 白占宽度)
       var cols = 0;
@@ -738,21 +945,110 @@ function buildInjectJs(css: string): string {
 
   // 0 条记录: 隐藏"共有0条记录…第x页"与分页链接
   var lr0 = document.getElementById('LabelRecord');
-  if (lr0 && txt(lr0) === '0') {
+  if (lr0 && /^0$|共有\\s*0\\s*条/.test(txt(lr0))) {
     hide(lr0.closest ? lr0.closest('font') : null);
     var links0 = document.querySelectorAll('a[id*="LinkBut"]');
     for (var lk = 0; lk < links0.length; lk++) hide(links0[lk]);
   }
 
-  // 所有数据表格包一层横向滚动容器
+  // 所有数据表格包一层横向滚动容器(长表加 tbl-scroll: 内部滚动 + 吸顶表头)
   var tables = document.querySelectorAll('table');
   for (var i2 = 0; i2 < tables.length; i2++) {
     var tb = tables[i2];
     if (tb.parentElement && tb.parentElement.className === 'tbl-wrap') continue;
+    // 小布局表里已经生成表单卡片: 把卡片提出来, 不再套表格卡片
+    if (!/DataGrid/.test(tb.id || '') && !tb.querySelector('.HeadRow') && tb.rows.length <= 3) {
+      var innerForm = tb.querySelector('.skin-form');
+      if (innerForm) {
+        tb.parentNode.insertBefore(innerForm, tb);
+        tb.parentNode.removeChild(tb);
+        continue;
+      }
+    }
     var w = document.createElement('div');
-    w.className = 'tbl-wrap';
+    w.className = tb.getAttribute('data-skin-scroll') ? 'tbl-wrap tbl-scroll' : 'tbl-wrap';
     tb.parentNode.insertBefore(w, tb);
     w.appendChild(tb);
+  }
+
+  // ===== 查询型表单 → 查询工具栏(两列网格 + 查询条件标题) =====
+  function btnText(el) { return (el.value || el.textContent || '').replace(/[\\s\\u00a0]+/g, ''); }
+  var sforms = document.querySelectorAll('.skin-form');
+  for (var sf = 0; sf < sforms.length; sf++) {
+    var sfo = sforms[sf];
+    if (sfo.getAttribute('data-skinbar')) continue;
+    sfo.setAttribute('data-skinbar', '1');
+    var fBtns = sfo.querySelectorAll('.btn-row input, .btn-row button');
+    var hasQuery = false;
+    for (var fb = 0; fb < fBtns.length; fb++) {
+      if (/查询|搜索|筛选|统计|检索/.test(btnText(fBtns[fb]))) hasQuery = true;
+    }
+    var fCount = sfo.querySelectorAll('.form-field').length;
+    if (hasQuery && fCount >= 1 && !sfo.querySelector('textarea')) {
+      sfo.className += ' filter-bar';
+      var fh = document.createElement('div');
+      fh.className = 'filter-head';
+      fh.textContent = '查询条件';
+      sfo.insertBefore(fh, sfo.firstChild);
+    }
+  }
+
+  // ===== 按钮主次: 每个表单只保留一个主按钮(查询/提交), 导出次按钮, 返回/重置弱按钮 =====
+  var clickBtns = document.querySelectorAll('input[type="submit"],input[type="button"],button');
+  for (var cb2 = 0; cb2 < clickBtns.length; cb2++) {
+    var cbe = clickBtns[cb2];
+    if (cbe.getAttribute('data-skinbtn')) continue;
+    var cbt = btnText(cbe);
+    if (!cbt) continue;
+    cbe.setAttribute('data-skinbtn', '1');
+    cbe.className += ' ';
+    var cHost = (cbe.closest && cbe.closest('.skin-form,form')) || document.body;
+    if (/删除|退订|注销|撤销/.test(cbt)) {
+      cbe.className += 'btn-danger';
+    } else if (/返回|取消|重置|关闭/.test(cbt)) {
+      cbe.className += 'btn-ghost';
+    } else if (/提交|保存|查询|搜索|检索|确认|确定|登录|上传|报名/.test(cbt)) {
+      if (cHost.getAttribute('data-skinprimary')) cbe.className += 'btn-default';
+      else {
+        cHost.setAttribute('data-skinprimary', '1');
+        cbe.className += 'btn-primary';
+      }
+    } else {
+      cbe.className += 'btn-default';
+    }
+  }
+
+  // ===== 历史记录: 表单下方的审核/申请表格加区块标题, 与表单分开 =====
+  var hasFormOnPage = !!document.querySelector('.skin-form');
+  var wraps2 = document.querySelectorAll('.tbl-wrap');
+  for (var w2 = 0; w2 < wraps2.length; w2++) {
+    if (!hasFormOnPage || wraps2[w2].getAttribute('data-skinsection')) continue;
+    var headStr = txt(wraps2[w2].querySelector('tr'));
+    if (/审核状态|审批状态|申请时间/.test(headStr)) {
+      wraps2[w2].setAttribute('data-skinsection', '1');
+      var shd = document.createElement('div');
+      shd.className = 'section-head';
+      shd.textContent = '申请记录';
+      wraps2[w2].parentNode.insertBefore(shd, wraps2[w2]);
+    }
+  }
+
+  // ===== 查询页无结果: 用空状态引导代替一整屏空白 =====
+  var fbar = document.querySelector('.filter-bar');
+  if (fbar && !document.querySelector('.empty-hero') && !document.querySelector('td.empty-cell')) {
+    var hasDataTable = false;
+    var anyTables = document.querySelectorAll('table');
+    for (var at = 0; at < anyTables.length; at++) {
+      if (txt(anyTables[at]).length > 12) { hasDataTable = true; break; }
+    }
+    if (!hasDataTable) {
+      var eh = document.createElement('div');
+      eh.className = 'empty-hero';
+      eh.innerHTML = '<div class="eh-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.2-3.2"></path></svg></div>' +
+        '<div class="eh-title">设置查询条件后点击「查询」</div>' +
+        '<div class="eh-sub">查询结果会显示在这里</div>';
+      fbar.parentNode.insertBefore(eh, fbar.nextSibling);
+    }
   }
 
   // 成绩页: 专业排名表格 → 摘要卡片
@@ -795,8 +1091,8 @@ true;
 
 /** 结构优化皮肤 */
 const INJECT_JS = buildInjectJs(SKIN_CSS);
-/** 液态玻璃皮肤(结构优化 + 玻璃覆盖 + 流光高光) */
-const GLASS_INJECT_JS = `${buildInjectJs(SKIN_CSS + GLASS_SKIN_CSS)}\n${GLASS_JS}`;
+/** 液态玻璃皮肤(结构优化 + 玻璃覆盖) */
+const GLASS_INJECT_JS = buildInjectJs(SKIN_CSS + GLASS_SKIN_CSS);
 
 /** 用引导页把登录会话 Cookie 写进 WebView 的 CookieStore, 再跳到目标页 */
 function bootstrapHtml(cookie: string, targetUrl: string): string {

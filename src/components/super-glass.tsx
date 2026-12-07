@@ -66,32 +66,8 @@ export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.12)', style
       )}
       {/* 主体染色 */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
-      {/* 冷白偏蓝的玻璃色 */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(198,220,255,0.14)' }]} />
-      {/* 斜向光斑(液态玻璃的"流动感") */}
-      <View
-        style={{
-          position: 'absolute',
-          top: -r * 1.6,
-          left: -r * 0.4,
-          width: r * 3.2,
-          height: r * 2.2,
-          borderRadius: r,
-          backgroundColor: 'rgba(255,255,255,0.18)',
-          transform: [{ rotate: '-22deg' }],
-        }}
-      />
-      {/* 底部折光带(厚玻璃的透镜感) */}
-      <View
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: Math.max(6, r * 0.9),
-          backgroundColor: 'rgba(255,255,255,0.12)',
-        }}
-      />
+      {/* 极淡冷白玻璃色: 只提一点通透感, 不再叠彩色/厚膜 */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(206,224,250,0.07)' }]} />
       {/* 顶部高光 */}
       <View
         style={{
@@ -99,7 +75,7 @@ export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.12)', style
           top: 0,
           left: inset,
           right: inset,
-          height: 1.5,
+          height: 1,
           backgroundColor: 'rgba(255,255,255,0.95)',
         }}
       />
@@ -111,26 +87,14 @@ export function SuperGlass({ radius = 16, tint = 'rgba(255,255,255,0.12)', style
           left: inset,
           right: inset,
           height: 1,
-          backgroundColor: 'rgba(255,255,255,0.50)',
+          backgroundColor: 'rgba(255,255,255,0.45)',
         }}
       />
-      {/* 外描边 */}
+      {/* 外描边: 细白线, 与注入页玻璃卡片同一种收口 */}
       <View
         style={[
           StyleSheet.absoluteFill,
-          { borderRadius: r, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.80)' },
-        ]}
-      />
-      {/* 内圈(厚玻璃的折光边) */}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            borderRadius: Math.max(1, r - 2),
-            margin: 2,
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.36)',
-          },
+          { borderRadius: r, borderWidth: 1, borderColor: 'rgba(255,255,255,0.75)' },
         ]}
       />
     </View>
