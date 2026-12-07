@@ -15,6 +15,7 @@ import { OnboardingModal, shouldShowOnboarding } from '@/components/onboarding';
 import { AgreementModal, shouldShowAgreement } from '@/components/agreement';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { BackgroundLayer, GlassWallpaper, primeBackground } from '@/lib/background';
+import { registerReminderRefreshTask } from '@/lib/background-refresh';
 import { primeScheduleTimes } from '@/lib/schedule-times';
 import { primeThemeMode } from '@/lib/theme';
 import { primeUiMode } from '@/lib/ui-mode';
@@ -64,6 +65,8 @@ export default function RootLayout() {
     void primeGlassSkin();
     void primeTabBarLook();
     void primeBackground();
+    // 注册后台补排: 系统空闲时每天重排一次未来提醒, 兜底"多天没打开 App"
+    void registerReminderRefreshTask();
     // 先做通知维护(升级/重装时重建渠道并重置授权引导), 再申请权限并引导自启动
     void maintainNotifications().then(async (r) => {
       await initNotifications();

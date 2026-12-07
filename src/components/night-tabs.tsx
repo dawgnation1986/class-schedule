@@ -14,13 +14,15 @@
  */
 import { usePathname, useRouter, withLayoutContext } from 'expo-router';
 import { createNativeBottomTabNavigator } from '@bottom-tabs/react-navigation';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AndroidGlassTabs, GlassBackdropSource } from 'expo-android-glass-view';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { BackgroundLayer, GlassWallpaper } from '@/lib/background';
 import { useUiMode } from '@/hooks/use-ui-mode';
+import { usePresetId } from '@/hooks/use-preset-id';
+import { CLAY } from '@/constants/theme';
 
 const { Navigator } = createNativeBottomTabNavigator();
 const Tabs = withLayoutContext(Navigator);
@@ -74,6 +76,38 @@ function GlassTabBar() {
   );
 }
 
+/** 轻拟物底栏: 同色系凸起胶囊, 选中项用内阴影"按进去", 不采样页面内容 */
+function ClayTabBar() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+  const activeIndex = Math.max(
+    0,
+    ITEMS.findIndex((i) => pathname === i.route || pathname.startsWith(`${i.route}/`)),
+  );
+
+  return (
+    <View style={[styles.clayBar, { bottom: Math.max(insets.bottom, 10) }]}>
+      {ITEMS.map((item, i) => {
+        const on = i === activeIndex;
+        return (
+          <Pressable
+            key={item.route}
+            onPress={() => router.navigate(item.route as never)}
+            style={[styles.clayItem, on && styles.clayItemActive]}>
+            <Ionicons
+              name={(on ? item.active : item.icon) as never}
+              size={23}
+              color={on ? '#2563EB' : '#7C879E'}
+            />
+            <Text style={[styles.label, { color: on ? '#2563EB' : '#7C879E' }]}>{item.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** 液态玻璃悬浮底栏为页面内容预留的底部高度(不含页面自身 padding) */
 export function useGlassTabReserve(): number {
   const mode = useUiMode();
@@ -81,9 +115,50 @@ export function useGlassTabReserve(): number {
   return mode === 'glass' || mode === 'night' ? BAR_H + 12 + Math.max(insets.bottom, 10) + 16 : 0;
 }
 
+/** 三个 tab 页(底栏由各模式自己渲染) */
+function TabScreens({ hideBar }: { hideBar: boolean }) {
+  return (
+    <Tabs tabBar={hideBar ? () => null : undefined} hapticFeedbackEnabled={true} sidebarAdaptable={false}>
+      <Tabs.Screen
+        name="home"
+        options={{
+          title: '主站',
+          sceneStyle: { backgroundColor: 'transparent' },
+          tabBarIcon: () => require('@/assets/images/tabIcons/explore.png'),
+        }}
+      />
+      <Tabs.Screen
+        name="timetable"
+        options={{
+          title: '课表',
+          sceneStyle: { backgroundColor: 'transparent' },
+          tabBarIcon: () => require('@/assets/images/tabIcons/home.png'),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: '我的',
+          sceneStyle: { backgroundColor: 'transparent' },
+          tabBarIcon: () => require('@/assets/images/tabIcons/person.png'),
+        }}
+      />
+    </Tabs>
+  );
+}
+
 export default function NightTabs() {
   const mode = useUiMode();
-  const glass = mode === 'glass' || mode === 'night';
+  const clay = usePresetId() === 'clay' && mode === 'glass';
+  const glass = !clay && (mode === 'glass' || mode === 'night');
+  if (clay) {
+    return (
+      <View style={{ flex: 1 }}>
+        <TabScreens hideBar />
+        <ClayTabBar />
+      </View>
+    );
+  }
   return (
     <View style={{ flex: 1 }}>
       {/* 玻璃的采样源: 背景 + 三个 tab 页的内容; 底栏必须放在它外面, 否则会采到自己 */}
@@ -95,35 +170,7 @@ export default function NightTabs() {
             <BackgroundLayer />
           </View>
         )}
-        <Tabs
-          tabBar={glass ? () => null : undefined}
-          hapticFeedbackEnabled={true}
-          sidebarAdaptable={false}>
-          <Tabs.Screen
-            name="home"
-            options={{
-              title: '主站',
-              sceneStyle: { backgroundColor: 'transparent' },
-              tabBarIcon: () => require('@/assets/images/tabIcons/explore.png'),
-            }}
-          />
-          <Tabs.Screen
-            name="timetable"
-            options={{
-              title: '课表',
-              sceneStyle: { backgroundColor: 'transparent' },
-              tabBarIcon: () => require('@/assets/images/tabIcons/home.png'),
-            }}
-          />
-          <Tabs.Screen
-            name="profile"
-            options={{
-              title: '我的',
-              sceneStyle: { backgroundColor: 'transparent' },
-              tabBarIcon: () => require('@/assets/images/tabIcons/person.png'),
-            }}
-          />
-        </Tabs>
+        <TabScreens hideBar={glass} />
       </GlassBackdropSource>
       {glass && <GlassTabBar />}
     </View>
@@ -136,6 +183,31 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     height: BAR_H,
+  },
+  clayBar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    height: BAR_H,
+    borderRadius: BAR_H / 2,
+    backgroundColor: CLAY.surface,
+    boxShadow: CLAY.shadow,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+  },
+  clayItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 6,
+    marginHorizontal: 3,
+    borderRadius: 999,
+  },
+  clayItemActive: {
+    backgroundColor: CLAY.surfaceSoft,
+    boxShadow: CLAY.inset,
   },
   item: {
     alignItems: 'center',

@@ -11,8 +11,10 @@ import { BlurView } from 'expo-blur';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
+import { usePresetId } from '@/hooks/use-preset-id';
 import { useNightGlassDisabled } from '@/hooks/use-night-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
+import { CLAY } from '@/constants/theme';
 import { SuperGlass } from '@/components/super-glass';
 
 /**
@@ -80,10 +82,16 @@ export function AcrylicPanel({
   const blurOff = useNightGlassDisabled();
   const target = useBlurTarget();
   const superOn = useSuperGlass();
-  const on = mode === 'glass' && !blurOff;
+  const clay = usePresetId() === 'clay' && mode === 'glass';
+  const on = mode === 'glass' && !blurOff && !clay;
   const merged = [
     style,
     { borderRadius: radius },
+    clay && {
+      backgroundColor: CLAY.surface,
+      boxShadow: CLAY.shadow,
+      borderWidth: 0,
+    },
     on && {
       backgroundColor: 'rgba(255,255,255,0.86)',
       borderWidth: 1,
@@ -147,6 +155,24 @@ export function GlassSurface({
   const mode = useUiMode();
   const blurOff = useNightGlassDisabled();
   const superOn = useSuperGlass();
+  const clay = usePresetId() === 'clay' && mode === 'glass';
+  if (clay) {
+    // 轻拟物: 与背景同色系的凸起面 + 左上亮/右下暗的双向柔光, 不用描边区分层级
+    const r = pill ? 999 : radius;
+    return (
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            borderRadius: r,
+            backgroundColor: CLAY.surface,
+            boxShadow: pill ? CLAY.shadowSmall : CLAY.shadow,
+          },
+        ]}
+      />
+    );
+  }
   if (mode !== 'glass' || blurOff) return null;
   const r = pill ? 999 : radius;
   // SuperGlass 模式: 换成原生液态玻璃材质, 彻底避开 expo-blur 的白色覆盖膜
@@ -187,15 +213,18 @@ export function GlassCard({
   const mode = useUiMode();
   const blurOff = useNightGlassDisabled();
   const superOn = useSuperGlass();
-  const on = mode === 'glass' && !blurOff;
+  const clay = usePresetId() === 'clay' && mode === 'glass';
+  const on = mode === 'glass' && !blurOff && !clay;
   const merged = [
     style,
     { borderRadius: radius, overflow: 'hidden' as const },
-    on
-      ? superOn
-        ? { backgroundColor: 'transparent', borderWidth: 0 }
-        : { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: GLASS_LINE }
-      : { backgroundColor: colors.backgroundElement },
+    clay
+      ? { backgroundColor: CLAY.surface, boxShadow: CLAY.shadow, borderWidth: 0 }
+      : on
+        ? superOn
+          ? { backgroundColor: 'transparent', borderWidth: 0 }
+          : { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: GLASS_LINE }
+        : { backgroundColor: colors.backgroundElement },
   ];
   const inner = (
     <>

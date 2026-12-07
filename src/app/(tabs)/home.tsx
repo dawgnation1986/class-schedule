@@ -17,10 +17,11 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, CLAY } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
+import { usePresetId } from '@/hooks/use-preset-id';
 import { useInjectMode } from '@/hooks/use-inject-mode';
 import { setInjectMode, type InjectMode } from '@/lib/inject-mode';
 import { usePageBackground, useBgSetting } from '@/lib/background';
@@ -78,8 +79,10 @@ export default function PortalScreen() {
   const injectMode = useInjectMode();
   const glassReserve = useGlassTabReserve();
   const night = uiMode === 'night';
-  const glassLine =
-    uiMode === 'glass'
+  const clay = usePresetId() === 'clay' && uiMode === 'glass';
+  const glassLine = clay
+    ? 'transparent'
+    : uiMode === 'glass'
       ? GLASS_LINE
       : scheme === 'dark'
         ? 'rgba(255,255,255,0.40)'
@@ -87,9 +90,12 @@ export default function PortalScreen() {
   const glassBorder = (active = false) =>
     glass ? { borderWidth: 1, borderColor: active ? 'rgba(37,99,235,0.55)' : glassLine } : null;
   // 液态玻璃模式下输入框也走胶囊玻璃: 半透明白 + 胶囊圆角 + 白色描边
-  const inputSkin = glass
-    ? { backgroundColor: 'rgba(255,255,255,0.45)', borderColor: 'rgba(255,255,255,0.85)', borderRadius: 999 }
-    : null;
+  const inputSkin = clay
+    ? // 轻拟物: 输入框做成"凹槽", 用内阴影和比背景略深的同色底
+      { backgroundColor: CLAY.surfaceSoft, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 14, boxShadow: CLAY.inset }
+    : glass
+      ? { backgroundColor: 'rgba(255,255,255,0.45)', borderColor: 'rgba(255,255,255,0.85)', borderRadius: 999 }
+      : null;
   // 墨夜模式: 卡片容器交给 NightCard 重绘, 去掉原背景/玻璃描边, 保留圆角与内边距
   const CardWrap: ElementType = night ? NightCard : View;
   const cardStyle = (base: ViewStyle): StyleProp<ViewStyle> =>
@@ -300,8 +306,8 @@ export default function PortalScreen() {
 
         {!name && (
           <CardWrap style={styles.loginCard}>
-            <GlassSurface radius={14} />
-            <Text style={[styles.label, { color: colors.textSecondary }]}>学号</Text>
+            <GlassSurface radius={clay ? 24 : 20} />
+            <Text style={[styles.label, styles.labelFirst, { color: colors.textSecondary }]}>学号</Text>
             <TextInput
               value={username}
               onChangeText={setUsername}
@@ -644,10 +650,19 @@ const styles = StyleSheet.create({
   injectIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   injectDone: { borderRadius: 999, alignItems: 'center', paddingVertical: 12, marginTop: 12 },
   error: { color: '#ef4444', marginBottom: Spacing.two },
-  loginCard: { width: '100%' },
-  label: { fontSize: 13, marginBottom: 6, marginTop: Spacing.two },
-  input: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11, borderWidth: 1, fontSize: 15 },
-  captchaRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
+  // 登录卡片: 内边距 + 圆角与 GlassSurface 一致, 避免文字/按钮贴着玻璃边缘
+  loginCard: { width: '100%', padding: 18, borderRadius: 20 },
+  label: { fontSize: 12.5, marginBottom: 7, marginTop: 14 },
+  labelFirst: { marginTop: 0 },
+  input: {
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    fontSize: 15,
+    minHeight: 46,
+  },
+  captchaRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   modalMask: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -657,11 +672,19 @@ const styles = StyleSheet.create({
   },
   modalBox: { width: '100%', maxWidth: 420, borderRadius: 16, padding: Spacing.three },
   captchaInput: { flex: 1 },
-  captchaImgWrap: { width: 110, height: 46, alignItems: 'center', justifyContent: 'center' },
-  captchaImg: { width: 110, height: 46 },
-  loginBtn: { borderRadius: 999, alignItems: 'center', paddingVertical: 14, marginTop: Spacing.three },
-  hint: { fontSize: 12, marginTop: Spacing.two, lineHeight: 18 },
-  skipLogin: { alignSelf: 'flex-start', marginTop: Spacing.two, paddingVertical: 4 },
+  captchaImgWrap: {
+    width: 104,
+    height: 46,
+    borderRadius: 10,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  captchaImg: { width: 104, height: 46 },
+  loginBtn: { borderRadius: 999, alignItems: 'center', paddingVertical: 14, marginTop: 18 },
+  hint: { fontSize: 12, marginTop: 12, lineHeight: 17 },
+  skipLogin: { alignSelf: 'stretch', alignItems: 'center', marginTop: 10, paddingVertical: 6 },
   welcomeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.two },
   welcome: { fontSize: 14, marginBottom: Spacing.three },
   searchWrap: {

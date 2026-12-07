@@ -72,6 +72,32 @@ export const AzureColors: Palette = {
   primary: '#2563eb',
 };
 
+/**
+ * 轻拟物(clay)主题: 低饱和同色系, 背景/卡片/控件靠明暗拉开层级, 不靠描边。
+ * 凸起用「左上偏亮 + 右下偏暗」的双向柔和阴影, 凹槽(输入框)用内阴影。
+ */
+export const ClayColors: Palette = {
+  text: '#39445C',
+  background: '#E7ECF4',
+  backgroundElement: '#EDF2F9',
+  backgroundSelected: '#DEE5F0',
+  textSecondary: '#74809A',
+  primary: '#2563eb',
+};
+
+/** 轻拟物材质常量: 阴影方向统一为左上光源, 圆角按卡片/小控件分两档 */
+export const CLAY = {
+  bg: '#E7ECF4',
+  surface: '#EDF2F9',
+  surfaceSoft: '#E4EAF3',
+  /** 大卡片/悬浮底栏 */
+  shadow: '-6px -6px 14px rgba(255,255,255,0.95), 7px 7px 16px rgba(150,168,197,0.42)',
+  /** 按钮/胶囊/小控件 */
+  shadowSmall: '-4px -4px 10px rgba(255,255,255,0.9), 5px 5px 12px rgba(150,168,197,0.36)',
+  /** 输入框等凹槽 */
+  inset: 'inset 4px 4px 9px rgba(150,168,197,0.30), inset -4px -4px 9px rgba(255,255,255,0.92)',
+};
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */

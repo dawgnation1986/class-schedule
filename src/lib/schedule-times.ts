@@ -33,6 +33,14 @@ function minToHHMM(v: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/** 备份恢复后重新读取: 清空内存缓存再读, 保证恢复的作息立即生效 */
+export async function reloadScheduleTimes(): Promise<void> {
+  cachedSeason = null;
+  cachedCustom = null;
+  await primeScheduleTimes();
+  emit();
+}
+
 /** 全部时间推后 offsetMin 分钟 */
 function shiftTimes(base: PeriodTimes, offsetMin: number): PeriodTimes {
   const out: PeriodTimes = {};

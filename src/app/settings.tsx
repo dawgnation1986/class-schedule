@@ -334,7 +334,7 @@ export default function SettingsScreen() {
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14.5 }}>开机自启动</Text>
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                打开系统自启动管理, 把本应用加入白名单; 否则重启后提醒/小组件可能不刷新
+                打开系统自启动管理, 把本应用加入白名单; 否则重启后提醒/小组件可能不刷新（App 更新后可能被系统重置, 需重新确认）
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />

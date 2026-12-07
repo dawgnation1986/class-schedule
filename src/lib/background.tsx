@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { type Palette } from '@/constants/theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
+import { usePresetId } from '@/hooks/use-preset-id';
 import { toDisplayUri } from '@/lib/class-folder';
 
 export type BgSetting = { uri: string | null; opacity: number; ctrl?: boolean };
@@ -181,7 +182,21 @@ export function PageBackdrop() {
  */
 export function GlassWallpaper() {
   const mode = useUiMode();
+  const clay = usePresetId() === 'clay';
   if (mode !== 'glass') return null;
+  if (clay) {
+    // 轻拟物: 不铺彩色光斑, 用极轻的左上光源渐变, 让双向阴影的"左上亮"有统一来源
+    return (
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <LinearGradient
+          colors={['#F1F5FB', '#E9EEF6', '#E5EBF3']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+    );
+  }
   const dark = false; // 液态玻璃固定明亮风格
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>

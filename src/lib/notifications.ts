@@ -104,6 +104,22 @@ export async function setReminderMinutes(v: ReminderMinutes): Promise<ReminderMi
   return remindCache;
 }
 
+/** 备份恢复后调用: 清空通知模块的内存缓存(提前分钟数/考试提醒/早报开关),
+ *  再按恢复后的设置重排提醒。备份只写 AsyncStorage, 不重置缓存会继续用旧值,
+ *  表现就是"提醒设置没跟着备份恢复"。 */
+export async function reloadNotificationsFromBackup(): Promise<void> {
+  remindCache = null;
+  examEnabledCache = null;
+  dailyEnabledCache = null;
+  // 内存里可能是恢复前的课表/考试缓存, 丢掉后按恢复后的设置/数据源重新取
+  lastTimetable = null;
+  lastExams = [];
+  remindSubs.forEach((f) => f());
+  examSubs.forEach((f) => f());
+  dailySubs.forEach((f) => f());
+  await primeReminders();
+}
+
 /** Expo Go Android 下 import expo-notifications 会直接抛错, 直接跳过 */
 let handlerReady = false;
 
@@ -406,6 +422,9 @@ export async function openAutoStartSettings(): Promise<boolean> {
   }
 }
 
+/** 本次启动是否刚完成版本更新(用于把"更新后自启动可能被重置"讲清楚) */
+let justUpgraded = false;
+
 /** App 启动时调用: 自动创建/修复渠道 + 权限未授权时请求一次(不弹则需用户去系统设置开) */
 export async function initNotifications(): Promise<void> {
   const Notifications = loadNotifications();
@@ -433,12 +452,13 @@ export async function initNotifications(): Promise<void> {
   // 首次拿到通知权限后询问一次: 是否关闭电池优化(替代手动开自启动)
   try {
     if (await AsyncStorage.getItem(BATTERY_ASKED_KEY)) return;
-    if (!(await loadSettings())) return; // 还没设置班级, 先不打扰
     await AsyncStorage.setItem(BATTERY_ASKED_KEY, '1');
     setTimeout(() => {
       Alert.alert(
-        '让提醒准时弹出',
-        '小米/华为/荣耀/OPPO/vivo 等手机会在锁屏或重启后限制后台, 导致上下课提醒延迟或不弹。\n\n建议两步都完成：\n① 允许「忽略电池优化」\n② 在系统设置里允许「自启动」',
+        justUpgraded ? '更新后请检查后台设置' : '让提醒准时弹出',
+        justUpgraded
+          ? '应用更新后, 小米/华为/荣耀/OPPO/vivo 等手机可能把「自启动」和电池优化白名单重置, 导致上下课提醒不弹。\n\n请重新确认两步：\n① 允许「忽略电池优化」\n② 系统设置里允许「自启动」'
+          : '小米/华为/荣耀/OPPO/vivo 等手机会在锁屏或重启后限制后台, 导致上下课提醒延迟或不弹。\n\n建议两步都完成：\n① 允许「忽略电池优化」\n② 在系统设置里允许「自启动」',
         [
           { text: '暂不', style: 'cancel' },
           { text: '自启动设置', onPress: () => void openAutoStartSettings() },
@@ -523,6 +543,7 @@ export async function maintainNotifications(): Promise<MaintainResult> {
     // 读不到按首次安装处理
   }
   const upgraded = last !== version;
+  justUpgraded = upgraded;
   // 重装/更新后渠道与电池优化白名单都可能被系统清空: 重建渠道, 并允许再次引导自启动
   if (upgraded) await AsyncStorage.removeItem(BATTERY_ASKED_KEY).catch(() => {});
 
@@ -875,16 +896,26 @@ export async function scheduleDailyReport(): Promise<void> {
       return;
     }
     if (!(await Notifications.getPermissionsAsync()).granted) return;
-    if (!(await loadSettings())) return;
+    // 外置课表用户没有"班级设置", 不能因为没有 settings 就不排早报
     await ensureReminderChannel();
     await cancelDailyReport();
     await primeScheduleTimes();
 
     const times = getPeriodTimes();
     const cached = await loadTimetableCache();
+    const now = beijingNow();
+    // 外置课表: 没有内置缓存时用当前周课表, 否则早报会只剩天气/直接不排
+    let external: Timetable | null = null;
+    if (!cached || cached.weekKey !== weekKeyOf(now)) {
+      try {
+        await primeScheduleSource();
+        if (getScheduleSource() === 'external') external = await loadCurrentWeekTimetable();
+      } catch {
+        external = null;
+      }
+    }
     const exams = lastExams.length ? lastExams : await getCachedExams();
     const wx = await getCachedWeather();
-    const now = beijingNow();
     const todayKey = ymdOf(now);
 
     for (let i = 0; i < 7; i++) {
@@ -896,7 +927,8 @@ export async function scheduleDailyReport(): Promise<void> {
       const key = ymdOf(day);
       const col = (day.getDay() + 6) % 7;
       const currentWeek = !!cached && cached.weekKey === weekKeyOf(day);
-      const first = cached && currentWeek ? firstCourseOf(cached.tt, times, col) : null;
+      const tt = external ?? (currentWeek && cached ? cached.tt : null);
+      const first = tt ? firstCourseOf(tt, times, col) : null;
       const exam = exams.find((e) => e.date === key);
 
       const lines: string[] = [];
@@ -905,7 +937,7 @@ export async function scheduleDailyReport(): Promise<void> {
         lines.push(
           `第 ${first.period} 节 ${first.start} ${first.name}${first.location ? ` · ${first.location}` : ''}`,
         );
-      } else if (currentWeek) {
+      } else if (tt) {
         lines.push('今天没有课，好好休息');
       }
       if (exam) {

@@ -12,7 +12,7 @@ import { getBackground, setBgSetting, type BgSetting } from '@/lib/background';
 import { getThemeMode, saveThemeMode, type ThemeMode } from '@/lib/theme';
 import { getUiMode, saveUiMode, type UiMode } from '@/lib/ui-mode';
 
-export type PresetId = 'custom' | 'pure-white' | 'pure-black' | 'night' | 'sepia' | 'azure';
+export type PresetId = 'custom' | 'pure-white' | 'pure-black' | 'night' | 'sepia' | 'azure' | 'clay';
 
 export type PresetDef = {
   id: PresetId;
@@ -23,8 +23,8 @@ export type PresetDef = {
   icon: string;
   uiMode: UiMode;
   scheme: 'light' | 'dark';
-  /** 亮色模式下的自定义调色板(护眼米黄/淡雅蓝) */
-  palette?: 'sepia' | 'azure';
+  /** 亮色模式下的自定义调色板(护眼米黄/淡雅蓝/轻拟物) */
+  palette?: 'sepia' | 'azure' | 'clay';
 };
 
 export const PRESETS: PresetDef[] = [
@@ -33,6 +33,7 @@ export const PRESETS: PresetDef[] = [
   { id: 'pure-black', name: '纯黑', desc: '纯黑底色, 省电护眼', swatch: ['#000000', '#212225'], icon: 'moon-outline', uiMode: 'original', scheme: 'dark' },
   { id: 'sepia', name: '护眼米黄', desc: '暖米纸感, 长时间阅读不累', swatch: ['#F7F1E3', '#EFE7D3'], icon: 'book-outline', uiMode: 'original', scheme: 'light', palette: 'sepia' },
   { id: 'azure', name: '淡雅蓝', desc: '浅蓝清爽, 蓝色点缀', swatch: ['#F3F8FD', '#E4EEF8'], icon: 'water-outline', uiMode: 'original', scheme: 'light', palette: 'azure' },
+  { id: 'clay', name: '轻拟物', desc: '低饱和同色系 · 柔和双向阴影', swatch: ['#E7ECF4', '#EDF2F9'], icon: 'cube-outline', uiMode: 'glass', scheme: 'light', palette: 'clay' },
 ];
 
 const KEY = 'theme-preset-v1';
@@ -67,6 +68,13 @@ export async function primeThemePreset(): Promise<void> {
   }
   loaded = true;
   notify();
+}
+
+/** 备份恢复后重新读取: 主题预设/配色/主色都可能有内存缓存 */
+export async function reloadThemePreset(): Promise<void> {
+  cache = { presetId: 'custom', snap: null };
+  loaded = false;
+  await primeThemePreset();
 }
 
 export function getPresetId(): PresetId {
@@ -137,7 +145,7 @@ async function clearBgIfNotCustom(): Promise<void> {
 }
 
 /** 是否处于自定义调色板预设(护眼米黄/淡雅蓝) */
-export function presetPalette(id: PresetId): 'sepia' | 'azure' | null {
+export function presetPalette(id: PresetId): 'sepia' | 'azure' | 'clay' | null {
   return PRESETS.find((p) => p.id === id)?.palette ?? null;
 }
 

@@ -11,6 +11,11 @@ import { loadSettings } from '@/lib/settings';
 import { getCloudSession } from '@/lib/cloud';
 import { resetCaptchaOcrCache } from '@/lib/captcha-ocr';
 import { reloadScheduleSource } from '@/lib/schedule-source';
+import { reloadNotificationsFromBackup } from '@/lib/notifications';
+import { reloadScheduleTimes } from '@/lib/schedule-times';
+import { reloadThemeMode } from '@/lib/theme';
+import { reloadThemePreset } from '@/lib/theme-preset';
+import { reloadUiMode } from '@/lib/ui-mode';
 import {
   APP_BACKUP_PREFIX,
   APP_VARIANT,
@@ -355,6 +360,13 @@ export async function importBackup(
   resetCaptchaOcrCache();
   // 课表数据源(内置/外置)也是内存缓存, 恢复后重新读取
   await reloadScheduleSource();
+  // 界面模式/外观/主题预设/作息同样是内存缓存: 先重读, 再按恢复后的设置重排
+  await reloadUiMode();
+  await reloadThemeMode();
+  await reloadThemePreset();
+  await reloadScheduleTimes();
+  // 上课提醒/考试提醒/早报开关同样有内存缓存: 重置后按备份里的设置重排
+  await reloadNotificationsFromBackup().catch(() => {});
 
   return { ok: true, imported: pairs.length + restored, skipped };
 }

@@ -27,6 +27,12 @@ export async function primeUiMode(): Promise<void> {
   notify();
 }
 
+/** 备份恢复后重新读取: 先清空内存缓存, 否则恢复的界面模式不会立即生效 */
+export async function reloadUiMode(): Promise<void> {
+  cache = null;
+  await primeUiMode();
+}
+
 /** 同步读取当前模式(未加载完前返回 original) */
 export function getUiMode(): UiMode {
   return cache ?? 'original';

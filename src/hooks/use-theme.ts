@@ -3,7 +3,7 @@
  * https://docs.expo.dev/guides/color-schemes/
  */
 
-import { AzureColors, Colors, NightColors, SepiaColors, type Palette } from '@/constants/theme';
+import { AzureColors, ClayColors, Colors, NightColors, SepiaColors, type Palette } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePresetId } from '@/hooks/use-preset-id';
 import { useUiMode } from '@/hooks/use-ui-mode';
@@ -35,6 +35,8 @@ export function useTheme() {
   useThemeTick();
 
   if (mode === 'night') return NightColors;
+  // 轻拟物: 走液态玻璃的悬浮布局, 但配色与材质由 clay 分支接管(固定明亮低饱和)
+  if (presetId === 'clay' && mode === 'glass') return { ...ClayColors, primary: getAccentColor() };
   // 液态玻璃固定使用明亮配色, 并把面板色变成半透明玻璃, 全站控件统一透出壁纸
   if (mode === 'glass') {
     return {

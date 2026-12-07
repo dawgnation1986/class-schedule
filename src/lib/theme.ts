@@ -23,6 +23,12 @@ export async function primeThemeMode(): Promise<void> {
   subs.forEach((cb) => cb());
 }
 
+/** 备份恢复后重新读取: 先清空内存缓存, 否则恢复的外观模式不会立即生效 */
+export async function reloadThemeMode(): Promise<void> {
+  cache = null;
+  await primeThemeMode();
+}
+
 /** 同步读取当前模式(未加载完前返回 auto) */
 export function getThemeMode(): ThemeMode {
   return cache ?? 'auto';
