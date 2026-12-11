@@ -1,9 +1,11 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+﻿﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import type { WebViewNavigation } from 'react-native-webview';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 
 import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
 import { Colors, Spacing } from '@/constants/theme';
@@ -142,6 +144,21 @@ table tr:first-child td, table tr:first-child th { background: #f7f9fc !importan
 table tr:nth-child(even) td { background: #fafbfd !important; }
 table tr:last-child td { border-bottom: none !important; }
 table td:first-child, table th:first-child { color: #64748b; }
+
+/* --- 布局表格(纯排版/嵌套/无表头): 彻底去掉表格外观 ---
+       原站用 <table> 排版, 层层嵌套; 若照样套表头底色+边框, 就会叠出一堆重复的条框 */
+table[data-skinkind="layout"], table[data-skinkind="layout"] tbody { background: transparent !important; border: none !important; box-shadow: none !important; }
+table[data-skinkind="layout"] tr { background: transparent !important; }
+table[data-skinkind="layout"] td, table[data-skinkind="layout"] th {
+  background: transparent !important; border: none !important; padding: 3px 4px !important;
+  font-size: inherit !important; font-weight: inherit !important; color: inherit !important;
+  white-space: normal !important; text-align: left;
+}
+table[data-skinkind="layout"] tr:first-child td, table[data-skinkind="layout"] tr:first-child th {
+  background: transparent !important; font-size: inherit !important; font-weight: inherit !important; color: inherit !important;
+}
+table[data-skinkind="layout"] tr:nth-child(even) td { background: transparent !important; }
+table[data-skinkind="layout"] tr:last-child td { border-bottom: none !important; }
 
 /* --- 空表格占位行(JS 在仅剩表头时插入"暂无数据") --- */
 table tr td.empty-cell {
@@ -458,6 +475,92 @@ table a, .dropdown-menu a, a[id*="Link"], a[href*="__doPostBack"] { color: #1d4e
 hr { display: none !important; }
 `;
 
+/** 浮动工具条(两种皮肤共用): 折叠式, 不遮挡正文 */
+const TOOLS_CSS = `
+.skin-tools {
+  position: fixed; right: 14px; bottom: 18px; z-index: 2147483000;
+  display: flex; flex-direction: column-reverse; align-items: center; gap: 8px;
+  font-family: inherit;
+}
+.skin-tools-menu { display: none; flex-direction: column; align-items: center; gap: 8px; }
+.skin-tools.is-open .skin-tools-menu { display: flex; }
+.skin-tool {
+  width: 42px !important; height: 42px !important; min-width: 0 !important; min-height: 0 !important;
+  padding: 0 !important; border-radius: 13px !important; border: 1px solid #e2e8f0 !important;
+  background: rgba(255,255,255,.94) !important; color: #334155 !important;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px !important; font-weight: 700 !important; line-height: 1 !important;
+  box-shadow: 0 6px 18px -6px rgba(15,23,42,.28) !important;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  cursor: pointer; flex: none;
+}
+.skin-tool:active { transform: scale(.93); }
+.skin-tool.is-on { background: #2563eb !important; color: #fff !important; border-color: transparent !important; }
+.skin-tools-toggle { color: #2563eb !important; font-size: 16px !important; }
+.skin-toast {
+  position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%);
+  z-index: 2147483001; max-width: 78vw; padding: 9px 16px; border-radius: 12px;
+  background: rgba(15,23,42,.90); color: #fff; font-size: 13px; line-height: 1.6;
+  box-shadow: 0 10px 26px -10px rgba(15,23,42,.6); pointer-events: none;
+}
+`;
+
+/** 深色模式(工具条开关, 记住选择) */
+const DARK_CSS = `
+html[data-skindark="1"] { background: #0d1117; }
+html[data-skindark="1"] body { background: #0d1117 !important; background-image: none !important; color: #dbe3ee !important; }
+html[data-skindark="1"] p.text-center, html[data-skindark="1"] .page-head,
+html[data-skindark="1"] .page-head * { color: #eef3fa !important; }
+html[data-skindark="1"] p.text-center, html[data-skindark="1"] .page-head { border-bottom-color: #232d3d !important; }
+html[data-skindark="1"] table td, html[data-skindark="1"] table th { color: #dbe3ee !important; border-bottom-color: #1e2836 !important; }
+html[data-skindark="1"] table td:first-child, html[data-skindark="1"] table th:first-child { color: #9fb0c6 !important; }
+html[data-skindark="1"] .tbl-wrap { background: #141b26 !important; border-color: #232d3d !important; box-shadow: none !important; }
+html[data-skindark="1"] .tbl-wrap tr:first-child td, html[data-skindark="1"] .tbl-wrap tr:first-child th { background: #1a2333 !important; color: #a9b8cc !important; }
+html[data-skindark="1"] .tbl-wrap tr:nth-child(even) td { background: #111823 !important; }
+html[data-skindark="1"] .tbl-wrap.tbl-scroll tr:first-child td, html[data-skindark="1"] .tbl-wrap.tbl-scroll tr:first-child th { background: #1a2333 !important; box-shadow: inset 0 -1px 0 #232d3d !important; }
+html[data-skindark="1"] .skin-form, html[data-skindark="1"] .msg-card, html[data-skindark="1"] .empty-hero,
+html[data-skindark="1"] .file-box, html[data-skindark="1"] .dropdown-menu, html[data-skindark="1"] .rank-card {
+  background: #141b26 !important; border-color: #232d3d !important; box-shadow: none !important;
+}
+html[data-skindark="1"] .form-label, html[data-skindark="1"] label.control-label,
+html[data-skindark="1"] .input-group-addon, html[data-skindark="1"] .record-note,
+html[data-skindark="1"] .rc-label, html[data-skindark="1"] .rc-sub { color: #8fa0b6 !important; }
+html[data-skindark="1"] .msg-card { color: #b9c6d8 !important; border-left-color: #3b4757 !important; }
+html[data-skindark="1"] .rc-value { color: #7fb0ff !important; }
+html[data-skindark="1"] select, html[data-skindark="1"] textarea,
+html[data-skindark="1"] input[type="text"], html[data-skindark="1"] input[type="password"],
+html[data-skindark="1"] input[type="tel"], html[data-skindark="1"] input[type="number"],
+html[data-skindark="1"] input[type="date"], html[data-skindark="1"] input[type="email"] {
+  background: #1a2331 !important; color: #e6edf7 !important; border-color: #2b3648 !important; box-shadow: none !important;
+}
+html[data-skindark="1"] ::placeholder { color: #64748b; }
+html[data-skindark="1"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important; }
+html[data-skindark="1"] .input-group-addon { background: transparent !important; }
+html[data-skindark="1"] input[type="button"], html[data-skindark="1"] input[type="submit"]:not(.btn-primary),
+html[data-skindark="1"] .btn-default, html[data-skindark="1"] .btn-ghost, html[data-skindark="1"] button:not(.skin-tool) {
+  background: #1a2331 !important; color: #dbe3ee !important; border-color: #2b3648 !important; box-shadow: none !important;
+}
+html[data-skindark="1"] input.btn-primary, html[data-skindark="1"] .btn-primary { background: linear-gradient(135deg, #3b82f6, #2563eb) !important; color: #fff !important; }
+html[data-skindark="1"] .info-chip { background: #182231 !important; border-color: #232d3d !important; color: #9fb0c6 !important; box-shadow: none !important; }
+html[data-skindark="1"] .info-chip b { color: #e6edf7 !important; }
+html[data-skindark="1"] .pager a, html[data-skindark="1"] a[id*="LinkBut"] { background: #1a2331 !important; color: #a9b8cc !important; border-color: #2b3648 !important; }
+html[data-skindark="1"] a, html[data-skindark="1"] u { color: #cbd6e6 !important; }
+html[data-skindark="1"] table a, html[data-skindark="1"] .dropdown-menu a { color: #6ea8ff !important; }
+html[data-skindark="1"] .q-title, html[data-skindark="1"] .choice-row { color: #cbd6e6 !important; }
+html[data-skindark="1"] .empty-hero .eh-icon { background: #1a2331 !important; color: #64748b !important; }
+html[data-skindark="1"] .empty-hero .eh-title { color: #a9b8cc !important; }
+html[data-skindark="1"] .empty-hero .eh-sub { color: #64748b !important; }
+html[data-skindark="1"] .section-head { color: #a9b8cc !important; }
+html[data-skindark="1"] table tr td.empty-cell { background: #141b26 !important; color: #64748b !important; }
+html[data-skindark="1"] .file-box { border-color: #2b3648 !important; }
+html[data-skindark="1"] .skin-tool { background: #1a2331 !important; color: #dbe3ee !important; border-color: #2b3648 !important; }
+html[data-skindark="1"] .skin-tool.is-on { background: #2563eb !important; color: #fff !important; }
+html[data-skindark="1"] .skin-tools-toggle { color: #7fb0ff !important; }
+html[data-skindark="1"] table.tbl-cards tr { background: #141b26 !important; border-color: #232d3d !important; box-shadow: none !important; }
+html[data-skindark="1"] table.tbl-cards td { border-bottom-color: #1e2836 !important; }
+html[data-skindark="1"] table.tbl-cards td::before { color: #7f8fa5 !important; }
+`;
+
 /** 弹窗拦截: 原站大量使用 window.open(页)+moveTo/resizeTo 的弹窗链接,
  *  返回假窗口对象保证后续调用不抛错(否则浏览器会回退执行 href 的 __doPostBack 刷新原页),
  *  同时改为当前页跳转。需在页面脚本执行前注入。 */
@@ -481,12 +584,25 @@ function buildInjectJs(css: string): string {
     m.content = 'width=device-width, initial-scale=1';
     document.head.appendChild(m);
   }
-  if (!document.getElementById('app-skin')) {
+  var SKIN = ${JSON.stringify(css)};
+  var oldSkin = document.getElementById('app-skin');
+  if (oldSkin) {
+    // 皮肤样式允许更新(修 CSS 不用重载页面), 结构只重排一次
+    if (oldSkin.textContent !== SKIN) oldSkin.textContent = SKIN;
+  } else {
     var s = document.createElement('style');
     s.id = 'app-skin';
-    s.textContent = ${JSON.stringify(css)};
+    s.textContent = SKIN;
     document.head.appendChild(s);
   }
+  // 幂等闸门: 同一文档里重复注入(WebView 多次执行/二次 onLoadEnd)时不再重排结构,
+  // 否则表格会被反复包 .tbl-wrap、反复加表头/区块标题, 视觉上就是"很多条框叠在一起"
+  if (document.documentElement.getAttribute('data-skinver') === 'v3') return true;
+
+  // 深色偏好尽早生效, 避免首屏闪一下白
+  try {
+    if (localStorage.getItem('skin.dark') === '1') document.documentElement.setAttribute('data-skindark', '1');
+  } catch (e) {}
 
   function txt(el){ return el ? (el.textContent || '').replace(/[\\u00a0\\s]+/g, '') : ''; }
   function hide(el){ if (el) el.style.display = 'none'; }
@@ -496,6 +612,12 @@ function buildInjectJs(css: string): string {
   for (var i = 0; i < divs.length; i++) {
     var bg;
     try { bg = getComputedStyle(divs[i]).backgroundColor; } catch (e) { continue; }
+    // 内联背景优先: 已经中性化过的块(transparent)不会再被当成深色块加工一遍
+    var ibg = (divs[i].style && divs[i].style.backgroundColor) || '';
+    if (ibg) bg = ibg;
+    if (!bg || bg === 'transparent') continue;
+    var am = bg.match(/rgba\\(\\s*\\d+\\s*,\\s*\\d+\\s*,\\s*\\d+\\s*,\\s*([\\d.]+)\\s*\\)/);
+    if (am && parseFloat(am[1]) < 0.08) continue;
     var rgb = bg.match(/(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/);
     if (!rgb) continue;
     var bright = 0.299 * rgb[1] + 0.587 * rgb[2] + 0.114 * rgb[3];
@@ -509,7 +631,9 @@ function buildInjectJs(css: string): string {
       var htxt = txt(divs[i]);
       if (htxt.length > 0 && htxt.length <= 24 &&
           !divs[i].querySelector('input,select,textarea,button,img,table') &&
+          divs[i].getAttribute('data-skinhead') !== '1' &&
           !(divs[i].closest && divs[i].closest('.page-head'))) {
+        divs[i].setAttribute('data-skinhead', '1');
         divs[i].className = (divs[i].className ? divs[i].className + ' ' : '') + 'page-head';
       }
     }
@@ -551,6 +675,7 @@ function buildInjectJs(css: string): string {
     var el = reds[r];
     var t = txt(el);
     if (!t || t.length < 7 || el.id === 'Label_cj') continue;
+    if ((' ' + (el.className || '') + ' ').indexOf(' msg-card ') >= 0) continue;
     el.className = 'msg-card';
     el.style.color = '#475569';
   }
@@ -617,6 +742,40 @@ function buildInjectJs(css: string): string {
   var wideTables = document.querySelectorAll('table[width]');
   for (var wt = 0; wt < wideTables.length; wt++) {
     if (parseInt(wideTables[wt].getAttribute('width') || '0', 10) > 760) wideTables[wt].removeAttribute('width');
+  }
+
+  // ===== 表格分类: 数据表格 / 布局表格 =====
+  //  原站大量用嵌套 <table> 排版。只有"有表头、有多行多列"的才算数据表格;
+  //  布局表格一律标记为 layout, 由 CSS 去掉边框/表头底色/内边距, 避免层层条框堆叠
+  function isDataTable(t) {
+    if (!t) return false;
+    if (/DataGrid/i.test(t.id || '')) return true;
+    if (t.querySelector('table')) return false; // 含嵌套表格 → 只可能是排版外壳
+    var hr = t.querySelector('.HeadRow');
+    if (hr && hr.closest && hr.closest('table') === t) return true;
+    var rows = t.rows || [];
+    if (rows.length < 2) return false;
+    var cols = 0, multi = 0;
+    for (var dr = 0; dr < rows.length; dr++) {
+      var dn = rows[dr].cells.length;
+      if (dn > cols) cols = dn;
+      if (dn >= 2) multi++;
+    }
+    if (cols < 2 || multi < 2) return false;
+    // 含多个控件的是查询/录入表格, 后面会摊平成字段卡片, 不算数据表格
+    if (t.querySelectorAll('input,select,textarea,button').length >= 2) return false;
+    var head = rows[0];
+    if (head.querySelector('th')) return true;
+    for (var dh = 0; dh < head.cells.length; dh++) {
+      var dht = txt(head.cells[dh]);
+      if (!dht || dht.length > 8) return false; // 表头行应该是短标签
+    }
+    return true;
+  }
+  var kindTables = document.querySelectorAll('table');
+  for (var kti = 0; kti < kindTables.length; kti++) {
+    if (kindTables[kti].getAttribute('data-skinkind')) continue;
+    kindTables[kti].setAttribute('data-skinkind', isDataTable(kindTables[kti]) ? 'data' : 'layout');
   }
 
   // ===== 表单重排: 行内塞在一起的"文字标签+控件+按钮" → 竖排字段 =====
@@ -939,7 +1098,7 @@ function buildInjectJs(css: string): string {
 
   // 分页链接归组: 同父级时直接给父级加 .pager; 混在其他内容里时新建 .pager 容器
   var pgLinks = document.querySelectorAll('a[id*="LinkBut"]');
-  if (pgLinks.length) {
+  if (pgLinks.length && !document.querySelector('.pager')) {
     var pgParent = pgLinks[0].parentNode;
     var sameParent = true;
     for (var pk = 1; pk < pgLinks.length; pk++) {
@@ -976,6 +1135,7 @@ function buildInjectJs(css: string): string {
   for (var g = 0; g < grids.length; g++) {
     var t = grids[g];
     if (t.id.indexOf('DataGrid') !== 0 && !t.querySelector('.HeadRow')) continue;
+    if (t.getAttribute('data-skinkind') === 'layout') continue;
     var rs = t.rows;
     if (!rs.length) continue;
     t.style.width = '';
@@ -1085,7 +1245,12 @@ function buildInjectJs(css: string): string {
   var tables = document.querySelectorAll('table');
   for (var i2 = 0; i2 < tables.length; i2++) {
     var tb = tables[i2];
-    if (tb.parentElement && tb.parentElement.className === 'tbl-wrap') continue;
+    if (!tb.parentNode) continue;
+    // 已经包过卡片容器: 用 closest 判定(类名可能是 tbl-wrap / tbl-wrap tbl-scroll /
+    // tbl-wrap tbl-cards-wrap 等组合, 精确等值判断会二次包裹, 叠出多层边框阴影)
+    if (tb.closest && tb.closest('.tbl-wrap')) continue;
+    // 布局表格/问卷表格不做卡片(它们没有表格外观)
+    if (tb.getAttribute('data-skinkind') === 'layout') continue;
     // 小布局表里已经生成表单卡片: 把卡片提出来, 不再套表格卡片
     // (只有"整张表就是一个表单卡片"才提; 表里还有按钮/多张卡片时保留, 避免丢内容)
     if (!/DataGrid/.test(tb.id || '') && !tb.querySelector('.HeadRow') && tb.rows.length <= 3 &&
@@ -1220,15 +1385,176 @@ function buildInjectJs(css: string): string {
       anchor.style.display = 'none';
     }
   }
+
+  // ===== 记住查询条件: 同一页面下次打开自动回填(按字段标签 + 控件序号做键) =====
+  var QKEY = 'skin.q.' + location.pathname;
+  var SKIP_TYPES = { password: 1, file: 1, hidden: 1, radio: 1, checkbox: 1, submit: 1, button: 1, image: 1, reset: 1 };
+  function qFields() {
+    var fs = document.querySelectorAll('.form-field');
+    var out = [];
+    for (var i3 = 0; i3 < fs.length; i3++) {
+      var lab = fs[i3].querySelector('.form-label');
+      var name = lab ? (lab.textContent || '').replace(/[\\s\\u00a0:：]+/g, '') : '';
+      var cs = fs[i3].querySelectorAll('input,select,textarea');
+      for (var j3 = 0; j3 < cs.length; j3++) {
+        var c3 = cs[j3];
+        var ty = (c3.getAttribute('type') || '').toLowerCase();
+        if (c3.tagName === 'INPUT' && SKIP_TYPES[ty]) continue;
+        if (c3.tagName === 'SELECT' && c3.multiple) continue;
+        out.push({ el: c3, key: name + '#' + j3 });
+      }
+    }
+    return out;
+  }
+  function saveQuery() {
+    var map = {};
+    var list = qFields();
+    for (var i4 = 0; i4 < list.length; i4++) map[list[i4].key] = list[i4].el.value;
+    try { localStorage.setItem(QKEY, JSON.stringify(map)); } catch (e) {}
+  }
+  (function restoreQuery() {
+    var raw;
+    try { raw = localStorage.getItem(QKEY); } catch (e) { return; }
+    if (!raw) return;
+    var saved;
+    try { saved = JSON.parse(raw); } catch (e) { return; }
+    var list = qFields();
+    for (var i5 = 0; i5 < list.length; i5++) {
+      var v = saved[list[i5].key];
+      if (v === undefined || v === null || v === '') continue;
+      var el5 = list[i5].el;
+      if (el5.tagName === 'SELECT') {
+        var ok = false;
+        for (var o5 = 0; o5 < el5.options.length; o5++) if (el5.options[o5].value === v) ok = true;
+        if (!ok) continue;
+      }
+      if (el5.value !== v) el5.value = v;
+    }
+  })();
+  document.addEventListener('change', saveQuery, true);
+  window.addEventListener('pagehide', saveQuery);
+
+  // ===== 浮动工具条: 字号 / 深色 / 导出 CSV / 重新加载 =====
+  function toast(msg) {
+    var old = document.querySelector('.skin-toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var el = document.createElement('div');
+    el.className = 'skin-toast';
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2200);
+  }
+  function readStore(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function writeStore(key, val) { try { localStorage.setItem(key, String(val)); } catch (e) {} }
+  var FONT_LEVELS = [0.9, 1, 1.12, 1.25];
+  function applyFont(idx) {
+    var host = document.querySelector('.container') || document.body;
+    if (host) host.style.zoom = FONT_LEVELS[idx] === 1 ? '' : String(FONT_LEVELS[idx]);
+  }
+  function applyDark(on) {
+    document.documentElement.setAttribute('data-skindark', on ? '1' : '0');
+  }
+  function exportCsv() {
+    var best = null, bestN = 0;
+    var ds = document.querySelectorAll('table[data-skinkind="data"]');
+    for (var d2 = 0; d2 < ds.length; d2++) {
+      if (ds[d2].rows.length > bestN) { best = ds[d2]; bestN = ds[d2].rows.length; }
+    }
+    if (!best) { toast('当前页面没有可导出的表格'); return; }
+    var out = [];
+    for (var er = 0; er < best.rows.length; er++) {
+      var ecs = best.rows[er].cells;
+      if (ecs.length === 1 && (' ' + ecs[0].className + ' ').indexOf(' empty-cell ') >= 0) continue;
+      var arr = [];
+      for (var ec = 0; ec < ecs.length; ec++) {
+        arr.push('"' + (ecs[ec].textContent || '').replace(/[\\s\\u00a0]+/g, ' ').trim().replace(/"/g, '""') + '"');
+      }
+      out.push(arr.join(','));
+    }
+    if (out.length < 2) { toast('表格里还没有数据'); return; }
+    var title = (document.title || '表格').replace(/[\\\\/:*?"<>|]/g, '').trim() || '表格';
+    var now = new Date();
+    var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var fname = title + '-' + now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '.csv';
+    if (window.ReactNativeWebView) {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'csv', name: fname, data: '\\ufeff' + out.join('\\r\\n') }));
+      toast('已导出 ' + (out.length - 1) + ' 条记录');
+    } else {
+      toast('请在 App 内导出');
+    }
+  }
+  if (!document.getElementById('skin-tools')) {
+    var bar = document.createElement('div');
+    bar.id = 'skin-tools';
+    bar.className = 'skin-tools';
+    var menu = document.createElement('div');
+    menu.className = 'skin-tools-menu';
+    var ACTS = [['font-', 'A−'], ['font+', 'A+'], ['dark', '夜'], ['csv', '导出'], ['reload', '↻']];
+    for (var an = 0; an < ACTS.length; an++) {
+      var ab = document.createElement('button');
+      ab.type = 'button';
+      ab.className = 'skin-tool';
+      ab.setAttribute('data-act', ACTS[an][0]);
+      ab.textContent = ACTS[an][1];
+      if (ACTS[an][0] === 'dark') ab.id = 'skin-tool-dark';
+      menu.appendChild(ab);
+    }
+    var tgl = document.createElement('button');
+    tgl.type = 'button';
+    tgl.className = 'skin-tool skin-tools-toggle';
+    tgl.setAttribute('data-act', 'toggle');
+    tgl.textContent = '⋯';
+    bar.appendChild(menu);
+    bar.appendChild(tgl);
+    document.body.appendChild(bar);
+  }
+  document.body.style.paddingBottom = '84px';
+  var fontIdx = parseInt(readStore('skin.font') || '1', 10);
+  if (!(fontIdx >= 0 && fontIdx < FONT_LEVELS.length)) fontIdx = 1;
+  applyFont(fontIdx);
+  applyDark(readStore('skin.dark') === '1');
+  var dkBtn = document.getElementById('skin-tool-dark');
+  if (dkBtn && readStore('skin.dark') === '1') dkBtn.className += ' is-on';
+  var toolsEl = document.getElementById('skin-tools');
+  if (toolsEl && !toolsEl.getAttribute('data-skinbound')) {
+    toolsEl.setAttribute('data-skinbound', '1');
+    toolsEl.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.skin-tool') : null;
+      if (!b) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'toggle') {
+        toolsEl.className = (' ' + toolsEl.className + ' ').indexOf(' is-open ') >= 0 ? 'skin-tools' : 'skin-tools is-open';
+        return;
+      }
+      if (act === 'font-' || act === 'font+') {
+        fontIdx = Math.max(0, Math.min(FONT_LEVELS.length - 1, fontIdx + (act === 'font+' ? 1 : -1)));
+        applyFont(fontIdx);
+        writeStore('skin.font', fontIdx);
+        toast('字号 ' + Math.round(FONT_LEVELS[fontIdx] * 100) + '%');
+      } else if (act === 'dark') {
+        var on2 = document.documentElement.getAttribute('data-skindark') !== '1';
+        applyDark(on2);
+        writeStore('skin.dark', on2 ? '1' : '0');
+        b.className = 'skin-tool' + (on2 ? ' is-on' : '');
+      } else if (act === 'csv') {
+        exportCsv();
+      } else if (act === 'reload') {
+        location.reload();
+      }
+    });
+  }
+
+  // 结构重排完成: 标记版本, 后续重复注入直接跳过
+  document.documentElement.setAttribute('data-skinver', 'v3');
 })();
 true;
 `;
 }
 
-/** 结构优化皮肤 */
-const INJECT_JS = buildInjectJs(SKIN_CSS);
+/** 结构优化皮肤(工具条与深色模式两种档位都带) */
+const INJECT_JS = buildInjectJs(SKIN_CSS + TOOLS_CSS + DARK_CSS);
 /** 液态玻璃皮肤(结构优化 + 玻璃覆盖) */
-const GLASS_INJECT_JS = buildInjectJs(SKIN_CSS + GLASS_SKIN_CSS);
+const GLASS_INJECT_JS = buildInjectJs(SKIN_CSS + GLASS_SKIN_CSS + TOOLS_CSS + DARK_CSS);
 
 /** 用引导页把登录会话 Cookie 写进 WebView 的 CookieStore, 再跳到目标页 */
 function bootstrapHtml(cookie: string, targetUrl: string): string {
@@ -1294,6 +1620,32 @@ export default function PortalPageScreen() {
     [],
   );
 
+  /** 页面内工具条「导出」: 把表格 CSV 写到缓存目录并调起系统分享 */
+  const onWebMessage = useCallback((e: { nativeEvent: { data: string } }) => {
+    let msg: { type?: string; name?: string; data?: string };
+    try {
+      msg = JSON.parse(e.nativeEvent.data) as typeof msg;
+    } catch {
+      return;
+    }
+    if (msg.type !== 'csv' || !msg.data) return;
+    const csv = msg.data;
+    const name = /\.csv$/i.test(msg.name || '') ? (msg.name as string) : `${msg.name || '表格'}.csv`;
+    void (async () => {
+      try {
+        const uri = `${FileSystem.cacheDirectory}${name}`;
+        await FileSystem.writeAsStringAsync(uri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+        if (!(await Sharing.isAvailableAsync())) {
+          Alert.alert('导出失败', '当前设备不支持分享');
+          return;
+        }
+        await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: '导出表格' });
+      } catch {
+        Alert.alert('导出失败', '请稍后重试');
+      }
+    })();
+  }, []);
+
   /** Web 端: iframe 同源, 加载完注入同样的样式与 window.open 改写 */
   const onIframeLoad = useCallback(() => {
     setFirstLoading(false);
@@ -1303,8 +1655,20 @@ export default function PortalPageScreen() {
       if (injectMode !== 'none' && !doc.getElementById('app-skin')) {
         const s = doc.createElement('style');
         s.id = 'app-skin';
-        s.textContent = injectMode === 'glass' ? SKIN_CSS + GLASS_SKIN_CSS : SKIN_CSS;
+        s.textContent =
+          injectMode === 'glass'
+            ? SKIN_CSS + GLASS_SKIN_CSS + TOOLS_CSS + DARK_CSS
+            : SKIN_CSS + TOOLS_CSS + DARK_CSS;
         doc.head.appendChild(s);
+      }
+      // 同源 iframe 里也跑一次结构重排, 让 Web 预览与 App 内一致
+      if (injectMode !== 'none' && injectJs) {
+        try {
+          const win = iframeRef.current?.contentWindow as unknown as { eval?: (code: string) => void } | null;
+          win?.eval?.(injectJs);
+        } catch {
+          // 结构脚本失败时至少保留 CSS 皮肤
+        }
       }
       iframeRef.current!.contentWindow!.open = (u: string | undefined) => {
         if (u) iframeRef.current!.contentWindow!.location.href = u;
@@ -1376,6 +1740,7 @@ export default function PortalPageScreen() {
         injectedJavaScriptForMainFrameOnly={false}
         injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
         onNavigationStateChange={onNavChange}
+        onMessage={onWebMessage}
         onLoadEnd={(e) => {
           // 引导页不算加载完成, 目标页(及其回发页)加载完才收起指示器
           const u: string = e.nativeEvent.url || '';

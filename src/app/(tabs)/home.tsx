@@ -57,7 +57,7 @@ const INJECT_OPTIONS: {
   {
     value: 'optimize',
     label: '结构 + 样式优化',
-    hint: '表单竖排、表格卡片化、按钮输入框统一为 App 风格',
+    hint: '表单竖排、表格卡片化；右下角工具条可调字号、切深色、导出表格',
     icon: 'color-wand-outline',
   },
   {
