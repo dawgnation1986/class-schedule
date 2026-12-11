@@ -1,8 +1,8 @@
 ﻿﻿/** 新版课表界面(Nova): 日程时间轴视图
  *  与经典网格界面完全独立; 默认显示今天(可点日期条选任意一天),
  *  课程卡片按名称着色, 标注上课中/下一节/已结束。 */
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -75,6 +75,9 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
   const [periodTimes, setPeriodTimes] = useState(getPeriodTimes());
   const [imported, setImported] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // 课程搜索: 输入课程/老师/教室, 结果跨全天, 点一条直接跳到那天
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [keyword, setKeyword] = useState('');
 
   useEffect(() => subscribeTimes(() => setPeriodTimes(getPeriodTimes())), []);
 
@@ -184,6 +187,33 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
     const d = new Date(selected);
     d.setDate(d.getDate() + delta);
     setSelected(d);
+  };
+
+  /** 全天课表里的搜索命中(课程名/老师/教室任一匹配) */
+  const hits = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    if (!kw || !timetable) return [];
+    const out: { day: number; period: string; name: string; location: string; teacher: string }[] = [];
+    timetable.rows.forEach((row) => {
+      row.days.forEach((list, di) => {
+        (list ?? []).forEach((c) => {
+          if (!c.name) return;
+          if (`${c.name} ${c.teacher} ${c.location}`.toLowerCase().includes(kw)) {
+            out.push({ day: di, period: row.period, name: c.name, location: c.location, teacher: c.teacher });
+          }
+        });
+      });
+    });
+    return out;
+  }, [keyword, timetable]);
+
+  /** 跳到搜索命中的那一天, 并收起搜索 */
+  const jumpToDay = (day: number) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + day);
+    setSelected(d);
+    setKeyword('');
+    setSearchOpen(false);
   };
 
   const col = (selected.getDay() + 6) % 7;
@@ -314,6 +344,63 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
         })}
       </View>
 
+      {/* 课程搜索: 横向搜整周, 点一条跳到对应日期 */}
+      <View
+        style={[
+          styles.searchWrap,
+          glass ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: glassLine } : null,
+          { backgroundColor: glass ? 'transparent' : colors.backgroundElement },
+        ]}>
+        <GlassSurface radius={12} />
+        <Ionicons name="search" size={15} color={colors.textSecondary} />
+        <TextInput
+          value={keyword}
+          onChangeText={setKeyword}
+          onFocus={() => setSearchOpen(true)}
+          placeholder="搜索课程 / 老师 / 教室"
+          placeholderTextColor={colors.textSecondary}
+          style={[styles.searchInput, { color: colors.text }]}
+          returnKeyType="search"
+        />
+        {!!keyword && (
+          <Pressable
+            hitSlop={8}
+            accessibilityLabel="清除搜索"
+            onPress={() => {
+              setKeyword('');
+              setSearchOpen(false);
+            }}>
+            <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
+          </Pressable>
+        )}
+      </View>
+      {searchOpen && !!keyword.trim() && (
+        <View style={[styles.searchPanel, { backgroundColor: colors.background, borderColor: 'rgba(128,128,128,0.25)' }]}>
+          {hits.length === 0 ? (
+            <Text style={{ color: colors.textSecondary, fontSize: 12.5, paddingVertical: 10 }}>
+              没有匹配的课程
+            </Text>
+          ) : (
+            <ScrollView style={{ maxHeight: 196 }} keyboardShouldPersistTaps="handled">
+              {hits.slice(0, 30).map((h, i) => (
+                <Pressable
+                  key={`${h.day}-${h.period}-${h.name}-${i}`}
+                  onPress={() => jumpToDay(h.day)}
+                  style={styles.searchRow}>
+                  <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '600' }} numberOfLines={1}>
+                    {h.name}
+                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+                    星期{WEEK_NAMES[(h.day + 1) % 7]} · {h.period} ·{' '}
+                    {[h.location, h.teacher].filter(Boolean).join(' · ') || '—'}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
+
       {loading && items.length === 0 && (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />
@@ -437,6 +524,30 @@ const styles = StyleSheet.create({
   headerBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
   weekRow: { flexDirection: 'row', marginHorizontal: Spacing.three, marginTop: 12, borderRadius: 14, padding: 5 },
   dayChip: { flex: 1, alignItems: 'center', borderRadius: 10, paddingVertical: 6, gap: 1 },
+  // 课程搜索
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: Spacing.three,
+    marginTop: 10,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  searchInput: { flex: 1, fontSize: 14, paddingVertical: 2 },
+  searchPanel: {
+    marginHorizontal: Spacing.three,
+    marginTop: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+  },
+  searchRow: {
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(128,128,128,0.2)',
+  },
   list: { flex: 1, paddingHorizontal: Spacing.three, marginTop: 14 },
   row: { flexDirection: 'row', gap: 12 },
   timeCol: { width: 46, alignItems: 'center', gap: 1 },

@@ -40,6 +40,8 @@ import {
   setCaptchaAutoEnabled,
   type OcrConfig,
 } from '@/lib/captcha-ocr';
+import { getExams, getGradesStat, type ExamInfo } from '@/lib/school-data';
+import { loadTodos } from '@/lib/todos';
 
 /** 注入样式三档: 三档按"由弱到强"排列, 选中即时生效 */
 const INJECT_OPTIONS: {
@@ -128,6 +130,40 @@ export default function PortalScreen() {
   });
   const autoTries = useRef(0);
   const autoDoneFor = useRef<LoginState | null>(null);
+
+  /** 学习概览: 绩点 / 最近考试 / 待办, 全部读本地缓存(断网也能看) */
+  const [overview, setOverview] = useState<{
+    gpa: number | null;
+    avg: number | null;
+    courses: number;
+    exam: ExamInfo | null;
+    todos: number;
+  }>({ gpa: null, avg: null, courses: 0, exam: null, todos: 0 });
+
+  useEffect(() => {
+    if (!name) return;
+    let alive = true;
+    (async () => {
+      const [g, e, t] = await Promise.allSettled([getGradesStat(), getExams(), loadTodos()]);
+      if (!alive) return;
+      const stat = g.status === 'fulfilled' ? g.value.stat : null;
+      const exams = e.status === 'fulfilled' ? e.value : [];
+      const todos = t.status === 'fulfilled' ? t.value : [];
+      setOverview({
+        gpa: stat ? stat.overallGpa : null,
+        avg: stat ? stat.overallAvg : null,
+        courses: stat ? stat.count : 0,
+        exam:
+          exams
+            .filter((x) => x.daysLeft >= 0)
+            .sort((a, b) => a.daysLeft - b.daysLeft)[0] ?? null,
+        todos: todos.filter((x) => !x.done).length,
+      });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [name]);
 
   // 关键字匹配: 按应用标题模糊过滤(支持空格分隔多个关键字, 命中任一即保留)
   const shownApps = useMemo(() => {
@@ -446,6 +482,51 @@ export default function PortalScreen() {
             <Text style={[styles.hint, { color: colors.textSecondary, marginTop: 0 }]}>
               会话过期后需重新输入验证码登录。
             </Text>
+            {/* 学习概览: 成绩 / 考试 / 待办聚合成一条, 数据来自本地缓存 */}
+            <View style={styles.ovRow}>
+              {[
+                {
+                  key: 'gpa',
+                  icon: 'ribbon-outline' as const,
+                  label: '学分绩点',
+                  value: overview.gpa == null ? '—' : overview.gpa.toFixed(2),
+                  sub: overview.gpa == null ? '点开查看成绩' : `均分 ${overview.avg} · ${overview.courses} 门`,
+                  go: () => router.push('/gpa'),
+                },
+                {
+                  key: 'exam',
+                  icon: 'calendar-outline' as const,
+                  label: '最近考试',
+                  value: overview.exam
+                    ? overview.exam.daysLeft === 0
+                      ? '今天'
+                      : `${overview.exam.daysLeft} 天`
+                    : '—',
+                  sub: overview.exam ? overview.exam.course : '暂无考试安排',
+                  go: () => router.navigate('/timetable'),
+                },
+                {
+                  key: 'todo',
+                  icon: 'checkmark-done-outline' as const,
+                  label: '待办',
+                  value: String(overview.todos),
+                  sub: overview.todos ? '项未完成' : '全部完成',
+                  go: () => router.push('/todos'),
+                },
+              ].map((it) => (
+                <Pressable key={it.key} style={{ flex: 1 }} onPress={it.go}>
+                  <CardWrap style={cardStyle(styles.ovTile)}>
+                    {!night && <GlassSurface radius={16} />}
+                    <Ionicons name={it.icon} size={15} color={colors.primary} />
+                    <Text style={[styles.ovLabel, { color: colors.textSecondary }]}>{it.label}</Text>
+                    <Text style={[styles.ovValue, { color: colors.text }]}>{it.value}</Text>
+                    <Text numberOfLines={1} style={[styles.ovSub, { color: colors.textSecondary }]}>
+                      {it.sub}
+                    </Text>
+                  </CardWrap>
+                </Pressable>
+              ))}
+            </View>
             <CardWrap style={cardStyle(styles.searchWrap)}>
               <GlassSurface radius={999} pill />
               <Ionicons name="search" size={16} color={colors.textSecondary} />
@@ -689,6 +770,12 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, marginTop: 12, lineHeight: 17 },
   skipLogin: { alignSelf: 'stretch', alignItems: 'center', marginTop: 10, paddingVertical: 6 },
   welcomeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.two },
+  // 学习概览三宫格
+  ovRow: { flexDirection: 'row', gap: 10, marginTop: 12, marginBottom: 4 },
+  ovTile: { borderRadius: 16, paddingVertical: 12, paddingHorizontal: 12 },
+  ovLabel: { fontSize: 11, fontWeight: '600', marginTop: 6 },
+  ovValue: { fontSize: 19, fontWeight: '800', marginTop: 2, lineHeight: 24 },
+  ovSub: { fontSize: 10.5, marginTop: 2 },
   welcome: { fontSize: 14, marginBottom: Spacing.three },
   searchWrap: {
     flexDirection: 'row',
