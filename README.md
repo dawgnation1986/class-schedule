@@ -42,4 +42,4 @@ App 内设置页可"检查更新"，拉取最新 Release 的 APK 直链。
 
 ## License
 
-MIT
+[MITNC-1.0 (MIT + No Claude)](LICENSE)
