@@ -23,11 +23,11 @@ import * as WebBrowser from 'expo-web-browser';
 import { useTheme } from '@/hooks/use-theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { PageBackdrop, useBgSetting, usePageBackground } from '@/lib/background';
-import { NightCard, NightGlowBackground } from '@/components/night-kit';
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { SuperGlass } from '@/components/super-glass';
-import { fetchDailyNews, fetchNewsArticle, type NewsArticle, type NewsItem } from '@/lib/news';
+import { PageBackdrop, useBgSetting, usePageBackground } from '@/lib/appearance/background';
+import { NightCard, NightGlowBackground } from '@/components/glass/night-kit';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { SuperGlass } from '@/components/glass/super-glass';
+import { fetchDailyNews, fetchNewsArticle, type NewsArticle, type NewsItem } from '@/lib/content/news';
 
 export default function NewsScreen() {
   const scheme = useColorScheme();

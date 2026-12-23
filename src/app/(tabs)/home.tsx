@@ -23,15 +23,15 @@ import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
 import { usePresetId } from '@/hooks/use-preset-id';
 import { useInjectMode } from '@/hooks/use-inject-mode';
-import { setInjectMode, type InjectMode } from '@/lib/inject-mode';
-import { usePageBackground, useBgSetting } from '@/lib/background';
-import { NightGlowBackground, NightCard, NightPrimaryButton } from '@/components/night-kit';
-import { useGlassTabReserve } from '@/components/night-tabs';
-import { AcrylicPanel, GlassSurface, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
-import { ClayScreenEntrance, ClayPressable } from '@/components/clay-motion';
-import { AboutGithub } from '@/components/about-github';
-import { PORTAL_SITE, clearSession, loadLoginPage, submitLogin, tryRestoreSession, type LoginState, type PortalApp } from '@/lib/portal';
-import { loadAccount, saveAccount } from '@/lib/account';
+import { setInjectMode, type InjectMode } from '@/lib/portal/inject-mode';
+import { usePageBackground, useBgSetting } from '@/lib/appearance/background';
+import { NightGlowBackground, NightCard, NightPrimaryButton } from '@/components/glass/night-kit';
+import { useGlassTabReserve } from '@/components/tabs/night-tabs';
+import { AcrylicPanel, GlassSurface, GLASS_LINE, MaskBlur } from '@/components/glass/glass-surface';
+import { ClayScreenEntrance, ClayPressable } from '@/components/glass/clay-motion';
+import { AboutGithub } from '@/components/brand/about-github';
+import { PORTAL_SITE, clearSession, loadLoginPage, submitLogin, tryRestoreSession, type LoginState, type PortalApp } from '@/lib/portal/portal';
+import { loadAccount, saveAccount } from '@/lib/account/account';
 import {
   getCaptchaAutoEnabled,
   getOcrConfig,
@@ -39,9 +39,9 @@ import {
   saveOcrConfig,
   setCaptchaAutoEnabled,
   type OcrConfig,
-} from '@/lib/captcha-ocr';
-import { getExams, getGradesStat, type ExamInfo } from '@/lib/school-data';
-import { loadTodos } from '@/lib/todos';
+} from '@/lib/portal/captcha-ocr';
+import { getExams, getGradesStat, type ExamInfo } from '@/lib/portal/school-data';
+import { loadTodos } from '@/lib/planner/todos';
 
 /** 注入样式三档: 三档按"由弱到强"排列, 选中即时生效 */
 const INJECT_OPTIONS: {

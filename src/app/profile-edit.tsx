@@ -5,19 +5,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { SuperGlass } from '@/components/super-glass';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { SuperGlass } from '@/components/glass/super-glass';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { useBgSetting, usePageBackground } from '@/lib/background';
-import { NightCard, NightGlowBackground } from '@/components/night-kit';
-import { DEFAULT_PROFILE, clearAvatar, loadProfile, pickAvatar, saveProfile, type UserProfile } from '@/lib/profile';
-import { cloudUpdateProfile, getCloudSession, type CloudUser } from '@/lib/cloud';
-import { loadAccount } from '@/lib/account';
-import { loadSettings } from '@/lib/settings';
-import { loadSessionName } from '@/lib/portal';
-import { setPendingProfileSection } from '@/lib/nav-intent';
+import { useBgSetting, usePageBackground } from '@/lib/appearance/background';
+import { NightCard, NightGlowBackground } from '@/components/glass/night-kit';
+import { DEFAULT_PROFILE, clearAvatar, loadProfile, pickAvatar, saveProfile, type UserProfile } from '@/lib/account/profile';
+import { cloudUpdateProfile, getCloudSession, type CloudUser } from '@/lib/cloud/cloud';
+import { loadAccount } from '@/lib/account/account';
+import { loadSettings } from '@/lib/timetable/settings';
+import { loadSessionName } from '@/lib/portal/portal';
+import { setPendingProfileSection } from '@/lib/account/nav-intent';
 
 export default function ProfileEditScreen() {
   const router = useRouter();

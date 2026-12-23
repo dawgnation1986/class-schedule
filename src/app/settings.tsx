@@ -21,28 +21,28 @@ import {
   type Option,
   type PageState,
   type QueryType,
-} from '@/lib/timetable';
-import { DEFAULT_QUERY_TYPE, loadSettings, saveSettings, type Settings } from '@/lib/settings';
-import { refreshWidgets } from '@/lib/widget';
+} from '@/lib/timetable/timetable';
+import { DEFAULT_QUERY_TYPE, loadSettings, saveSettings, type Settings } from '@/lib/timetable/settings';
+import { refreshWidgets } from '@/lib/widget/widget';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { PageBackdrop, usePageBackground, useBgSetting } from '@/lib/background';
-import { NightGlowBackground, NightCard, NightPrimaryButton, NightSectionHeader } from '@/components/night-kit';
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { PickerField } from '@/components/picker-field';
-import { UiModePicker } from '@/components/ui-mode-picker';
-import { ThemePresetPicker } from '@/components/theme-preset-picker';
-import { ApkDownload } from '@/components/download-view';
-import { AboutGithub } from '@/components/about-github';
-import { OnboardingModal } from '@/components/onboarding';
-import { startCoachTour, TourTarget, registerTourScroller } from '@/components/tour';
+import { PageBackdrop, usePageBackground, useBgSetting } from '@/lib/appearance/background';
+import { NightGlowBackground, NightCard, NightPrimaryButton, NightSectionHeader } from '@/components/glass/night-kit';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { PickerField } from '@/components/ui/picker-field';
+import { UiModePicker } from '@/components/theme/ui-mode-picker';
+import { ThemePresetPicker } from '@/components/theme/theme-preset-picker';
+import { ApkDownload } from '@/components/update/download-view';
+import { AboutGithub } from '@/components/brand/about-github';
+import { OnboardingModal } from '@/components/onboarding/onboarding';
+import { startCoachTour, TourTarget, registerTourScroller } from '@/components/onboarding/tour';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { checkUpdate, currentVersion, type UpdateInfo } from '@/lib/updates';
-import { openAutoStartSettings, openBatteryWhitelist } from '@/lib/autostart';
-import { setSuperGlass } from '@/lib/super-glass';
+import { checkUpdate, currentVersion, type UpdateInfo } from '@/lib/updates/updates';
+import { openAutoStartSettings, openBatteryWhitelist } from '@/lib/reminders/autostart';
+import { setSuperGlass } from '@/lib/appearance/super-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
-import { saveUiMode } from '@/lib/ui-mode';
+import { saveUiMode } from '@/lib/appearance/ui-mode';
 import { useMinimalMode } from '@/hooks/use-minimal-mode';
 
 type FieldKey = 'xb' | 'zy' | 'bj';

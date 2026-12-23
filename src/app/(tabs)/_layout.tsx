@@ -3,9 +3,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
-import { loadAccount } from '@/lib/account';
+import { AnimatedSplashOverlay } from '@/components/brand/animated-icon';
+import AppTabs from '@/components/tabs/app-tabs';
+import { loadAccount } from '@/lib/account/account';
 
 SplashScreen.preventAutoHideAsync();
 

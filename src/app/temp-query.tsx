@@ -5,10 +5,10 @@ import { useRouter } from 'expo-router';
 
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { PageBackdrop, usePageBackground, useBgSetting } from '@/lib/background';
-import { PickerField } from '@/components/picker-field';
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { SuperGlass } from '@/components/super-glass';
+import { PageBackdrop, usePageBackground, useBgSetting } from '@/lib/appearance/background';
+import { PickerField } from '@/components/ui/picker-field';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { SuperGlass } from '@/components/glass/super-glass';
 import {
   loadInitial,
   selectDepartment,
@@ -16,9 +16,9 @@ import {
   type Option,
   type PageState,
   type QueryType,
-} from '@/lib/timetable';
-import { loadSettings } from '@/lib/settings';
-import { setTempOverride } from '@/lib/tempOverride';
+} from '@/lib/timetable/timetable';
+import { loadSettings } from '@/lib/timetable/settings';
+import { setTempOverride } from '@/lib/timetable/tempOverride';
 
 const QUERY_TYPES: { value: QueryType; label: string }[] = [
   { value: 'realtime', label: '本周实时课表' },

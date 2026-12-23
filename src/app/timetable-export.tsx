@@ -8,17 +8,17 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 
-import { GlassCard } from '@/components/glass-surface';
-import { SuperGlassPill } from '@/components/super-glass';
+import { GlassCard } from '@/components/glass/glass-surface';
+import { SuperGlassPill } from '@/components/glass/super-glass';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { PageBackdrop, usePageBackground } from '@/lib/background';
-import { loadSettings, loadTimetableCache, weekKeyOf } from '@/lib/settings';
-import { beijingNow, type Timetable } from '@/lib/timetable';
-import { loadCurrentWeekTimetable } from '@/lib/timetable-semester';
-import { getScheduleSource } from '@/lib/schedule-source';
-import { buildAiPrompt, flattenTimetable, fmtDateOnly, WEEK_LABELS } from '@/lib/timetable-data';
-import { exportTimetableAs, type ExportFormat } from '@/lib/timetable-export';
+import { PageBackdrop, usePageBackground } from '@/lib/appearance/background';
+import { loadSettings, loadTimetableCache, weekKeyOf } from '@/lib/timetable/settings';
+import { beijingNow, type Timetable } from '@/lib/timetable/timetable';
+import { loadCurrentWeekTimetable } from '@/lib/timetable/timetable-semester';
+import { getScheduleSource } from '@/lib/timetable/schedule-source';
+import { buildAiPrompt, flattenTimetable, fmtDateOnly, WEEK_LABELS } from '@/lib/timetable/timetable-data';
+import { exportTimetableAs, type ExportFormat } from '@/lib/export/timetable-export';
 
 const DAY_COLS = WEEK_LABELS;
 const CELL_W = 86;

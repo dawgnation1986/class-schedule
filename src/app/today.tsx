@@ -8,17 +8,17 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Colors, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { PageBackdrop, usePageBackground } from '@/lib/background';
-import { GlassSurface } from '@/components/glass-surface';
-import { SuperGlassPill } from '@/components/super-glass';
+import { PageBackdrop, usePageBackground } from '@/lib/appearance/background';
+import { GlassSurface } from '@/components/glass/glass-surface';
+import { SuperGlassPill } from '@/components/glass/super-glass';
 import {
   beijingNow,
   fetchTimetable,
   type Timetable,
-} from '@/lib/timetable';
-import { loadSettings } from '@/lib/settings';
-import { getPeriodTimes, subscribeTimes } from '@/lib/schedule-times';
-import { scheduleClassReminders } from '@/lib/notifications';
+} from '@/lib/timetable/timetable';
+import { loadSettings } from '@/lib/timetable/settings';
+import { getPeriodTimes, subscribeTimes } from '@/lib/timetable/schedule-times';
+import { scheduleClassReminders } from '@/lib/reminders/notifications';
 
 const WEEK_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 

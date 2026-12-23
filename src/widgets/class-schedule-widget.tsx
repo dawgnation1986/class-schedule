@@ -7,7 +7,7 @@
 
 import { FlexWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
 
-import { countdownText, type WidgetCourse, type WidgetView } from '../lib/widget-data';
+import { countdownText, type WidgetCourse, type WidgetView } from '../lib/widget/widget-data';
 
 type Palette = {
   bgFrom: ColorProp;

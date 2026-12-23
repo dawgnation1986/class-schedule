@@ -6,13 +6,13 @@ const { Platform } = require('react-native');
 
 if (Platform.OS === 'android') {
   try {
-    require('./src/lib/widget').registerClassScheduleWidget();
+    require('./src/lib/widget/widget').registerClassScheduleWidget();
   } catch {
     // Expo Go / 未安装原生模块时忽略
   }
   // 后台补排提醒: 必须在入口就定义任务, 后台被唤醒时不会渲染任何页面
   try {
-    require('./src/lib/background-refresh');
+    require('./src/lib/reminders/background-refresh');
   } catch {
     // 后台任务模块不可用时忽略, 不影响前台提醒
   }

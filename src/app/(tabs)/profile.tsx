@@ -24,17 +24,17 @@ import { MaxContentWidth, Spacing, type Palette } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { usePageBackground, useBgSetting } from '@/lib/background';
+import { usePageBackground, useBgSetting } from '@/lib/appearance/background';
 import { useNightGlassDisabled } from '@/hooks/use-night-glass';
-import { useGlassTabReserve } from '@/components/night-tabs';
-import { NightGlowBackground, NightCard } from '@/components/night-kit';
-import { AcrylicPanel, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
-import { ClayScreenEntrance } from '@/components/clay-motion';
-import { SuperGlass } from '@/components/super-glass';
-import { getThemeMode, saveThemeMode, subscribeTheme, themeModeLabel, type ThemeMode } from '@/lib/theme';
-import { getWeatherCity, setWeatherCity } from '@/lib/weather';
-import { addCountdown, loadCountdowns, removeCountdown, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
-import { exportBackup, importBackup, saveBackupToClass, summarizeBackup } from '@/lib/backup';
+import { useGlassTabReserve } from '@/components/tabs/night-tabs';
+import { NightGlowBackground, NightCard } from '@/components/glass/night-kit';
+import { AcrylicPanel, GLASS_LINE, MaskBlur } from '@/components/glass/glass-surface';
+import { ClayScreenEntrance } from '@/components/glass/clay-motion';
+import { SuperGlass } from '@/components/glass/super-glass';
+import { getThemeMode, saveThemeMode, subscribeTheme, themeModeLabel, type ThemeMode } from '@/lib/appearance/theme';
+import { getWeatherCity, setWeatherCity } from '@/lib/content/weather';
+import { addCountdown, loadCountdowns, removeCountdown, subscribeCountdowns, type Countdown } from '@/lib/planner/countdowns';
+import { exportBackup, importBackup, saveBackupToClass, summarizeBackup } from '@/lib/storage/backup';
 import {
   clearBackground,
   getBackground,
@@ -43,14 +43,14 @@ import {
   setControlsTransparent,
   subscribeBackground,
   type BgSetting,
-} from '@/lib/background';
-import { loadAccount, saveAccount, type StartPage } from '@/lib/account';
-import { DEFAULT_PROFILE, displayName, loadProfile, type UserProfile } from '@/lib/profile';
-import { loadSessionName } from '@/lib/portal';
-import { getCaptchaAutoEnabled, setCaptchaAutoEnabled } from '@/lib/captcha-ocr';
-import { loadSettings, loadTimetableCache } from '@/lib/settings';
-import { loadSemester } from '@/lib/timetable-semester';
-import { loadTimetableUI, saveTimetableUI, type TimetableUI } from '@/lib/settings';
+} from '@/lib/appearance/background';
+import { loadAccount, saveAccount, type StartPage } from '@/lib/account/account';
+import { DEFAULT_PROFILE, displayName, loadProfile, type UserProfile } from '@/lib/account/profile';
+import { loadSessionName } from '@/lib/portal/portal';
+import { getCaptchaAutoEnabled, setCaptchaAutoEnabled } from '@/lib/portal/captcha-ocr';
+import { loadSettings, loadTimetableCache } from '@/lib/timetable/settings';
+import { loadSemester } from '@/lib/timetable/timetable-semester';
+import { loadTimetableUI, saveTimetableUI, type TimetableUI } from '@/lib/timetable/settings';
 import {
   activeSourceLabel,
   clearCustomTimes,
@@ -61,8 +61,8 @@ import {
   subscribeTimes,
   useSeasonPreset,
   type PeriodTimes,
-} from '@/lib/schedule-times';
-import { UpdateCard } from '@/components/update-card';
+} from '@/lib/timetable/schedule-times';
+import { UpdateCard } from '@/components/update/update-card';
 import {
   DEFAULT_REMINDER_MINUTES,
   checkNotificationChannels,
@@ -82,25 +82,25 @@ import {
   subscribeReminderMinutes,
   type ChannelHealth,
   type ReminderMinutes,
-} from '@/lib/notifications';
-import { ThemePresetPicker } from '@/components/theme-preset-picker';
-import { adoptCustomForBackground } from '@/lib/theme-preset';
-import { UiModePicker } from '@/components/ui-mode-picker';
-import { setSuperGlass } from '@/lib/super-glass';
+} from '@/lib/reminders/notifications';
+import { ThemePresetPicker } from '@/components/theme/theme-preset-picker';
+import { adoptCustomForBackground } from '@/lib/appearance/theme-preset';
+import { UiModePicker } from '@/components/theme/ui-mode-picker';
+import { setSuperGlass } from '@/lib/appearance/super-glass';
 import { useSuperGlass } from '@/hooks/use-super-glass';
-import { saveUiMode } from '@/lib/ui-mode';
-import { setMinimalMode } from '@/lib/minimal-mode';
-import { resetAppearanceToDefault } from '@/lib/appearance-reset';
+import { saveUiMode } from '@/lib/appearance/ui-mode';
+import { setMinimalMode } from '@/lib/appearance/minimal-mode';
+import { resetAppearanceToDefault } from '@/lib/appearance/appearance-reset';
 import { useMinimalMode } from '@/hooks/use-minimal-mode';
 import { useScheduleSource } from '@/hooks/use-schedule-source';
-import { OnboardingModal } from '@/components/onboarding';
-import { TourTarget, registerTourScroller, registerTourResetter, startCoachTour } from '@/components/tour';
-import { AgreementModal } from '@/components/agreement';
-import { requestClassAccess, resetAccessAndEnsureDirs } from '@/lib/class-folder';
-import { pinWidget } from '@/lib/widget';
-import { DEFAULT_SITE_URL, getSiteUrl, setSiteUrl, subscribeSiteUrl } from '@/lib/site';
-import { cloudList, getCloudSession, type CloudUser } from '@/lib/cloud';
-import { takePendingProfileSection } from '@/lib/nav-intent';
+import { OnboardingModal } from '@/components/onboarding/onboarding';
+import { TourTarget, registerTourScroller, registerTourResetter, startCoachTour } from '@/components/onboarding/tour';
+import { AgreementModal } from '@/components/onboarding/agreement';
+import { requestClassAccess, resetAccessAndEnsureDirs } from '@/lib/storage/class-folder';
+import { pinWidget } from '@/lib/widget/widget';
+import { DEFAULT_SITE_URL, getSiteUrl, setSiteUrl, subscribeSiteUrl } from '@/lib/cloud/site';
+import { cloudList, getCloudSession, type CloudUser } from '@/lib/cloud/cloud';
+import { takePendingProfileSection } from '@/lib/account/nav-intent';
 
 const PERIOD_ORDER = ['1-2', '3-4', '中午', '5-6', '7-8', '9-10'];
 

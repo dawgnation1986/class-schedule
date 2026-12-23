@@ -7,7 +7,7 @@ import { AzureColors, ClayColors, Colors, NightColors, SepiaColors, type Palette
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePresetId } from '@/hooks/use-preset-id';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { CUSTOM_PALETTES, getAccentColor, getCustomHex, getCustomPaletteId, subscribeCustomPalette } from '@/lib/theme-preset';
+import { CUSTOM_PALETTES, getAccentColor, getCustomHex, getCustomPaletteId, subscribeCustomPalette } from '@/lib/appearance/theme-preset';
 import { useEffect, useState } from 'react';
 
 function useCustomPaletteId() {

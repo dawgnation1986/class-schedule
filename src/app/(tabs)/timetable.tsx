@@ -25,33 +25,33 @@ import { Spacing, type Palette } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { usePageBackground, useBgSetting, PageBackdrop } from '@/lib/background';
-import { NightGlowBackground, NightCard } from '@/components/night-kit';
-import { useGlassTabReserve } from '@/components/night-tabs';
-import { AcrylicPanel, GlassSurface, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
-import { ClayScreenEntrance } from '@/components/clay-motion';
+import { usePageBackground, useBgSetting, PageBackdrop } from '@/lib/appearance/background';
+import { NightGlowBackground, NightCard } from '@/components/glass/night-kit';
+import { useGlassTabReserve } from '@/components/tabs/night-tabs';
+import { AcrylicPanel, GlassSurface, GLASS_LINE, MaskBlur } from '@/components/glass/glass-surface';
+import { ClayScreenEntrance } from '@/components/glass/clay-motion';
 import {
   beijingNow,
   fetchTimetable,
   type QueryType,
   type Timetable,
   type TimetableRow,
-} from '@/lib/timetable';
-import { DEFAULT_QUERY_TYPE, loadSettings, loadTimetableCache, loadTimetableUI, saveTimetableCache, weekKeyOf, type Settings, type TimetableUI } from '@/lib/settings';
-import { getTempOverride, setTempOverride } from '@/lib/tempOverride';
-import { fetchWeather, fetchWeatherFull, setWeatherCity, type Weather, type WeatherFull } from '@/lib/weather';
-import { WeatherModal } from '@/components/weather-modal';
-import { scheduleClassReminders, scheduleExamReminders } from '@/lib/notifications';
-import { refreshWidgets } from '@/lib/widget';
-import { setPendingProfileSection } from '@/lib/nav-intent';
-import { TourTarget } from '@/components/tour';
-import { getPeriodTimes, subscribeTimes } from '@/lib/schedule-times';
-import { NovaTimetable } from '@/components/timetable-nova';
-import { getExams, type ExamInfo } from '@/lib/school-data';
-import { daysUntil, loadCountdowns, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
-import { semesterWeekNo, weekRangeText } from '@/lib/week';
-import { currentWeekTimetable, loadSemester, setCurrentWeek } from '@/lib/timetable-semester';
-import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
+} from '@/lib/timetable/timetable';
+import { DEFAULT_QUERY_TYPE, loadSettings, loadTimetableCache, loadTimetableUI, saveTimetableCache, weekKeyOf, type Settings, type TimetableUI } from '@/lib/timetable/settings';
+import { getTempOverride, setTempOverride } from '@/lib/timetable/tempOverride';
+import { fetchWeather, fetchWeatherFull, setWeatherCity, type Weather, type WeatherFull } from '@/lib/content/weather';
+import { WeatherModal } from '@/components/dialogs/weather-modal';
+import { scheduleClassReminders, scheduleExamReminders } from '@/lib/reminders/notifications';
+import { refreshWidgets } from '@/lib/widget/widget';
+import { setPendingProfileSection } from '@/lib/account/nav-intent';
+import { TourTarget } from '@/components/onboarding/tour';
+import { getPeriodTimes, subscribeTimes } from '@/lib/timetable/schedule-times';
+import { NovaTimetable } from '@/components/timetable/timetable-nova';
+import { getExams, type ExamInfo } from '@/lib/portal/school-data';
+import { daysUntil, loadCountdowns, subscribeCountdowns, type Countdown } from '@/lib/planner/countdowns';
+import { semesterWeekNo, weekRangeText } from '@/lib/timetable/week';
+import { currentWeekTimetable, loadSemester, setCurrentWeek } from '@/lib/timetable/timetable-semester';
+import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/timetable/schedule-source';
 
 const WEEK_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 const WEEK_COLS = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];

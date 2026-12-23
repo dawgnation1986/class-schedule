@@ -7,11 +7,11 @@ import type { WebViewNavigation } from 'react-native-webview';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
 import { Colors, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useInjectMode } from '@/hooks/use-inject-mode';
-import { fetchPortalHtml, getPortalCookie, PORTAL_SITE } from '@/lib/portal';
+import { fetchPortalHtml, getPortalCookie, PORTAL_SITE } from '@/lib/portal/portal';
 
 /** 页面是否是登录页(会话失效) */
 const isLoginPage = (h: string) => /loginp\.aspx|txtAuthCode/i.test(h);

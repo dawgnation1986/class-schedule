@@ -5,7 +5,7 @@ import {
   primeScheduleSource,
   subscribeScheduleSource,
   type ScheduleSource,
-} from '@/lib/schedule-source';
+} from '@/lib/timetable/schedule-source';
 
 /** 订阅课表数据源(内置/外置), 首次使用时自动读取持久化值 */
 export function useScheduleSource(): ScheduleSource {

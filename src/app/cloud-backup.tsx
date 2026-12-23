@@ -24,20 +24,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { NightCard, NightGlowBackground } from '@/components/night-kit';
-import { AcrylicPanel, GlassSurface, GLASS_LINE, MaskBlur } from '@/components/glass-surface';
-import { SuperGlassPill } from '@/components/super-glass';
-import { useBgSetting, usePageBackground } from '@/lib/background';
-import { loadProfile, type UserProfile } from '@/lib/profile';
-import { BACKUP_SECTIONS, exportBackup, importBackup } from '@/lib/backup';
+import { NightCard, NightGlowBackground } from '@/components/glass/night-kit';
+import { AcrylicPanel, GlassSurface, GLASS_LINE, MaskBlur } from '@/components/glass/glass-surface';
+import { SuperGlassPill } from '@/components/glass/super-glass';
+import { useBgSetting, usePageBackground } from '@/lib/appearance/background';
+import { loadProfile, type UserProfile } from '@/lib/account/profile';
+import { BACKUP_SECTIONS, exportBackup, importBackup } from '@/lib/storage/backup';
 import {
   APP_VARIANT,
   APP_VARIANT_LABEL,
   CROSS_RESTORE_KEY,
   variantLabel,
-} from '@/lib/app-variant';
-import { loadSettings } from '@/lib/settings';
-import { loadAccount } from '@/lib/account';
+} from '@/lib/account/app-variant';
+import { loadSettings } from '@/lib/timetable/settings';
+import { loadAccount } from '@/lib/account/account';
 import {
   cloudDelete,
   cloudDownload,
@@ -54,8 +54,8 @@ import {
   type CloudBackupMeta,
   type CloudConfig,
   type CloudSession,
-} from '@/lib/cloud';
-import { getSiteUrl } from '@/lib/site';
+} from '@/lib/cloud/cloud';
+import { getSiteUrl } from '@/lib/cloud/site';
 
 type Mode = 'login' | 'register';
 

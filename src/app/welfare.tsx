@@ -24,11 +24,11 @@ import * as WebBrowser from 'expo-web-browser';
 import { useTheme } from '@/hooks/use-theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { PageBackdrop, useBgSetting, usePageBackground } from '@/lib/background';
-import { NightCard, NightGlowBackground } from '@/components/night-kit';
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { SuperGlass } from '@/components/super-glass';
-import { fetchRandomRecord, type BbhjRecord } from '@/lib/bbhj';
+import { PageBackdrop, useBgSetting, usePageBackground } from '@/lib/appearance/background';
+import { NightCard, NightGlowBackground } from '@/components/glass/night-kit';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { SuperGlass } from '@/components/glass/super-glass';
+import { fetchRandomRecord, type BbhjRecord } from '@/lib/content/bbhj';
 
 const SITE = 'https://baobeihuijia.com/bbhj/';
 const SEARCH = 'https://so.baobeihuijia.com/bbhj/search.html';

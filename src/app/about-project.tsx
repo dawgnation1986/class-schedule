@@ -5,14 +5,14 @@ import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { SuperGlass } from '@/components/super-glass';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { SuperGlass } from '@/components/glass/super-glass';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { usePageBackground, useBgSetting } from '@/lib/background';
-import { NightCard, NightGlowBackground } from '@/components/night-kit';
-import { REPO_HOME } from '@/components/about-github';
+import { usePageBackground, useBgSetting } from '@/lib/appearance/background';
+import { NightCard, NightGlowBackground } from '@/components/glass/night-kit';
+import { REPO_HOME } from '@/components/brand/about-github';
 
 const AUTHOR_HOME = 'https://github.com/dawgnation1986';
 

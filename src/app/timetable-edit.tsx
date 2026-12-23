@@ -14,21 +14,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { GlassCard } from '@/components/glass-surface';
+import { GlassCard } from '@/components/glass/glass-surface';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { PageBackdrop, usePageBackground } from '@/lib/background';
-import { beijingNow, type Timetable } from '@/lib/timetable';
-import { weekKeyOf, saveTimetableCache } from '@/lib/settings';
-import { scheduleClassReminders } from '@/lib/notifications';
-import { refreshWidgets } from '@/lib/widget';
-import { getScheduleSource } from '@/lib/schedule-source';
+import { PageBackdrop, usePageBackground } from '@/lib/appearance/background';
+import { beijingNow, type Timetable } from '@/lib/timetable/timetable';
+import { weekKeyOf, saveTimetableCache } from '@/lib/timetable/settings';
+import { scheduleClassReminders } from '@/lib/reminders/notifications';
+import { refreshWidgets } from '@/lib/widget/widget';
+import { getScheduleSource } from '@/lib/timetable/schedule-source';
 import {
   buildTimetableFromCourses,
   OCR_PERIODS,
   type OcrCourse,
-} from '@/lib/timetable-ocr';
-import { loadSemester, saveWeekTimetable, setCurrentWeek } from '@/lib/timetable-semester';
+} from '@/lib/timetable/timetable-ocr';
+import { loadSemester, saveWeekTimetable, setCurrentWeek } from '@/lib/timetable/timetable-semester';
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 

@@ -15,14 +15,14 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { GlassCard } from '@/components/glass-surface';
-import { TimetablePreview } from '@/components/timetable-preview';
+import { GlassCard } from '@/components/glass/glass-surface';
+import { TimetablePreview } from '@/components/timetable/timetable-preview';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { PageBackdrop, usePageBackground } from '@/lib/background';
+import { PageBackdrop, usePageBackground } from '@/lib/appearance/background';
 import { useScheduleSource } from '@/hooks/use-schedule-source';
-import { setScheduleSource } from '@/lib/schedule-source';
-import { beijingNow, type Timetable } from '@/lib/timetable';
+import { setScheduleSource } from '@/lib/timetable/schedule-source';
+import { beijingNow, type Timetable } from '@/lib/timetable/timetable';
 import {
   addWeek,
   clearSemester,
@@ -35,10 +35,10 @@ import {
   saveWeekTimetable,
   setCurrentWeek,
   type SemesterTimetable,
-} from '@/lib/timetable-semester';
-import { loadTimetableCache, saveTimetableCache, weekKeyOf } from '@/lib/settings';
-import { scheduleClassReminders } from '@/lib/notifications';
-import { refreshWidgets } from '@/lib/widget';
+} from '@/lib/timetable/timetable-semester';
+import { loadTimetableCache, saveTimetableCache, weekKeyOf } from '@/lib/timetable/settings';
+import { scheduleClassReminders } from '@/lib/reminders/notifications';
+import { refreshWidgets } from '@/lib/widget/widget';
 
 /** 时间戳 → 9月12日 14:05 */
 function shortTime(ts: number): string {

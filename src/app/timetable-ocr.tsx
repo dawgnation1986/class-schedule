@@ -18,26 +18,26 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 
-import { GlassCard } from '@/components/glass-surface';
-import { SuperGlassPill } from '@/components/super-glass';
+import { GlassCard } from '@/components/glass/glass-surface';
+import { SuperGlassPill } from '@/components/glass/super-glass';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { PageBackdrop, usePageBackground } from '@/lib/background';
-import { recognizeImageLayout } from '@/lib/captcha-ocr';
-import { beijingNow } from '@/lib/timetable';
-import { weekKeyOf, saveTimetableCache } from '@/lib/settings';
-import { scheduleClassReminders } from '@/lib/notifications';
-import { refreshWidgets } from '@/lib/widget';
-import { getScheduleSource } from '@/lib/schedule-source';
+import { PageBackdrop, usePageBackground } from '@/lib/appearance/background';
+import { recognizeImageLayout } from '@/lib/portal/captcha-ocr';
+import { beijingNow } from '@/lib/timetable/timetable';
+import { weekKeyOf, saveTimetableCache } from '@/lib/timetable/settings';
+import { scheduleClassReminders } from '@/lib/reminders/notifications';
+import { refreshWidgets } from '@/lib/widget/widget';
+import { getScheduleSource } from '@/lib/timetable/schedule-source';
 import {
   buildTimetableFromCourses,
   OCR_PERIODS,
   parseOcrCourses,
   type OcrCourse,
-} from '@/lib/timetable-ocr';
-import { loadSemester, saveWeekTimetable, setCurrentWeek } from '@/lib/timetable-semester';
-import { buildFormatRules, parseTimetableData } from '@/lib/timetable-data';
-import { parseWorkbookBase64 } from '@/lib/excel-data';
+} from '@/lib/timetable/timetable-ocr';
+import { loadSemester, saveWeekTimetable, setCurrentWeek } from '@/lib/timetable/timetable-semester';
+import { buildFormatRules, parseTimetableData } from '@/lib/timetable/timetable-data';
+import { parseWorkbookBase64 } from '@/lib/timetable/excel-data';
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 

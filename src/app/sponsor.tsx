@@ -10,11 +10,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { useBgSetting, PageBackdrop, usePageBackground } from '@/lib/background';
-import { NightCard, NightGlowBackground } from '@/components/night-kit';
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { SuperGlass } from '@/components/super-glass';
-import { fetchSponsor, sponsorPageUrl, type SponsorInfo } from '@/lib/sponsor';
+import { useBgSetting, PageBackdrop, usePageBackground } from '@/lib/appearance/background';
+import { NightCard, NightGlowBackground } from '@/components/glass/night-kit';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { SuperGlass } from '@/components/glass/super-glass';
+import { fetchSponsor, sponsorPageUrl, type SponsorInfo } from '@/lib/content/sponsor';
 
 export default function SponsorScreen() {
   const colors = useTheme();

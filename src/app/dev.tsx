@@ -7,15 +7,15 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { PageBackdrop, usePageBackground, useBgSetting } from '@/lib/background';
-import { PORTAL_SITE, clearSession, loadLoginPage, type LoginState } from '@/lib/portal';
-import { loadSettings } from '@/lib/settings';
-import { setTempOverride } from '@/lib/tempOverride';
-import { END_CHANNEL_ID, ensureReminderChannel, requestIgnoreBatteryOptimizations, scheduleTestNotification, START_CHANNEL_ID } from '@/lib/notifications';
-import { runNotifySelfCheck } from '@/lib/notify-log';
+import { PageBackdrop, usePageBackground, useBgSetting } from '@/lib/appearance/background';
+import { PORTAL_SITE, clearSession, loadLoginPage, type LoginState } from '@/lib/portal/portal';
+import { loadSettings } from '@/lib/timetable/settings';
+import { setTempOverride } from '@/lib/timetable/tempOverride';
+import { END_CHANNEL_ID, ensureReminderChannel, requestIgnoreBatteryOptimizations, scheduleTestNotification, START_CHANNEL_ID } from '@/lib/reminders/notifications';
+import { runNotifySelfCheck } from '@/lib/reminders/notify-log';
 
 type LogLine = { ok: boolean | null; text: string };
 

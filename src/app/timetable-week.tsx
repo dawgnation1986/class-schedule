@@ -5,13 +5,13 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { GlassCard } from '@/components/glass-surface';
-import { TimetablePreview } from '@/components/timetable-preview';
+import { GlassCard } from '@/components/glass/glass-surface';
+import { TimetablePreview } from '@/components/timetable/timetable-preview';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { PageBackdrop, usePageBackground } from '@/lib/background';
+import { PageBackdrop, usePageBackground } from '@/lib/appearance/background';
 import { useScheduleSource } from '@/hooks/use-schedule-source';
-import { beijingNow } from '@/lib/timetable';
+import { beijingNow } from '@/lib/timetable/timetable';
 import {
   courseCountOf,
   currentWeekTimetable,
@@ -20,10 +20,10 @@ import {
   saveWeekTimetable,
   setCurrentWeek,
   type SemesterTimetable,
-} from '@/lib/timetable-semester';
-import { clearTimetableCache, saveTimetableCache, weekKeyOf } from '@/lib/settings';
-import { scheduleClassReminders } from '@/lib/notifications';
-import { refreshWidgets } from '@/lib/widget';
+} from '@/lib/timetable/timetable-semester';
+import { clearTimetableCache, saveTimetableCache, weekKeyOf } from '@/lib/timetable/settings';
+import { scheduleClassReminders } from '@/lib/reminders/notifications';
+import { refreshWidgets } from '@/lib/widget/widget';
 
 /** 时间戳 → 9月12日 14:05 */
 function shortTime(ts: number): string {

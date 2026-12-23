@@ -17,10 +17,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Colors, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { PageBackdrop, usePageBackground, useBgSetting } from '@/lib/background';
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { SuperGlassPill } from '@/components/super-glass';
-import { addTodo, clearDone, loadTodos, removeTodo, toggleTodo, type Todo } from '@/lib/todos';
+import { PageBackdrop, usePageBackground, useBgSetting } from '@/lib/appearance/background';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { SuperGlassPill } from '@/components/glass/super-glass';
+import { addTodo, clearDone, loadTodos, removeTodo, toggleTodo, type Todo } from '@/lib/planner/todos';
 
 const DAY_NAMES = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
 const PERIODS = ['1-2', '3-4', '5-6', '7-8', '9-10'];

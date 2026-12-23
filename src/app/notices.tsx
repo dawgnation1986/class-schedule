@@ -11,10 +11,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '@/hooks/use-theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useUiMode } from '@/hooks/use-ui-mode';
-import { useBgSetting, PageBackdrop, usePageBackground } from '@/lib/background';
-import { NightCard, NightGlowBackground } from '@/components/night-kit';
-import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
-import { fetchNoticeList, getNoticeReadIds, type NoticeInfo } from '@/lib/notice';
+import { useBgSetting, PageBackdrop, usePageBackground } from '@/lib/appearance/background';
+import { NightCard, NightGlowBackground } from '@/components/glass/night-kit';
+import { GlassSurface, GLASS_LINE } from '@/components/glass/glass-surface';
+import { fetchNoticeList, getNoticeReadIds, type NoticeInfo } from '@/lib/content/notice';
 
 export default function NoticesScreen() {
   const scheme = useColorScheme();

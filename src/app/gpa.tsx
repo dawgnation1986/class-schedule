@@ -9,9 +9,9 @@ import * as Sharing from 'expo-sharing';
 
 import { Colors, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { PageBackdrop, usePageBackground } from '@/lib/background';
-import { AcrylicPanel, GlassSurface, MaskBlur } from '@/components/glass-surface';
-import { SuperGlassPill } from '@/components/super-glass';
+import { PageBackdrop, usePageBackground } from '@/lib/appearance/background';
+import { AcrylicPanel, GlassSurface, MaskBlur } from '@/components/glass/glass-surface';
+import { SuperGlassPill } from '@/components/glass/super-glass';
 import {
   getGradesStat,
   gradeKey,
@@ -27,7 +27,7 @@ import {
   weightedGpa,
   type GradeCourse,
   type GradesStat,
-} from '@/lib/school-data';
+} from '@/lib/portal/school-data';
 
 const CREDIT_STEPS = ['0.5', '1', '2', '3', '4', '5'];
 
